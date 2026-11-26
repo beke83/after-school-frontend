@@ -6,8 +6,17 @@
   <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
   <title>Lessons — Classbar</title>
 
-  <!-- Sets the light/dark class on <html> before anything paints (no flash) -->
-  <script src="js/theme.js"></script>
+  <!-- Light/dark mode: this tiny script MUST run here in <head>, before the page is drawn.
+       Vue only starts at the bottom of <body>, after the browser has already painted the page
+       once. If we waited for Vue, a dark-mode user would see a white flash first.
+       It reads the saved choice (or the device's setting) and adds the "dark" class to <html>.
+       After that, toggleTheme() in the page's Vue app takes over. -->
+  <script>
+    let savedTheme = null;
+    try { savedTheme = localStorage.getItem('classbar-theme'); } catch (e) { /* storage blocked */ }
+    const startDark = savedTheme ? savedTheme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.classList.toggle('dark', startDark);
+  </script>
 
   <!-- Inter + JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -45,7 +54,7 @@
 </head>
 <body class="font-sans">
 
-<!-- Vue mounts here; logic in js/lessons.js, dummy lessons in js/lessons-data.js -->
+<!-- Vue mounts here. The app's code is in the <script> at the bottom of this page. -->
 <div id="app" v-cloak>
 
   <!-- ===================== NAVBAR ===================== -->
@@ -56,16 +65,28 @@
       <a href="index.html" class="flex items-center gap-2.5 shrink-0" aria-label="Classbar home">
         <span class="logo-bars" aria-hidden="true"><span></span><span></span><span></span></span>
         <span class="flex flex-col leading-none">
-          <span class="text-xl font-extrabold tracking-tight">Classbar</span>
+          <span class="text-xl font-extrabold tracking-tight">{{ sitename }}</span>
           <span class="logo-sub mt-0.5 whitespace-nowrap">AFTER SCHOOL</span>
         </span>
       </a>
 
-      <div class="flex items-center gap-2 sm:gap-6 text-sm font-medium text-ink-soft dark:text-night-muted">
+      <div class="flex items-center gap-2 md:gap-4 lg:gap-6 text-sm font-medium text-ink-soft dark:text-night-muted">
         <!-- Page links (tablet and desktop). The current page is bold with aria-current="page". -->
-        <a href="index.html" class="hidden sm:inline hover:text-ink dark:hover:text-night-text">Home</a>
-        <a href="lessons.html" class="hidden sm:inline text-ink dark:text-night-text font-semibold" aria-current="page">Lessons</a>
-        <a href="about.html" class="hidden sm:inline hover:text-ink dark:hover:text-night-text">About</a>
+        <a href="index.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Home</a>
+        <a href="lessons.html" class="hidden md:inline text-ink dark:text-night-text font-semibold" aria-current="page">Lessons</a>
+        <a href="about.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">About</a>
+        <!-- Account links (tablet and desktop). user comes from localStorage in data():
+             logged out → "Log in" + a green "Sign up" pill;
+             logged in  → "Hi, name", "Admin" (admins only) and "Log out". -->
+        <template v-if="user">
+          <span class="hidden md:inline text-ink dark:text-night-text font-semibold">Hi, {{ user.firstName }}</span>
+          <a v-if="user.role === 'admin'" href="admin.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Admin</a>
+          <button type="button" class="hidden md:inline hover:text-ink dark:hover:text-night-text" @click="logout">Log out</button>
+        </template>
+        <template v-else>
+          <a href="login.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Log in</a>
+          <a href="signup.html" class="btn btn-primary btn-sm hidden md:inline-flex">Sign up</a>
+        </template>
         <!-- @click calls the toggleTheme() method; v-if / v-else swap the icon -->
         <button type="button" class="icon-btn" @click="toggleTheme"
                 :aria-label="isDark ? 'Switch to light mode' : 'Switch to dark mode'">
@@ -93,7 +114,7 @@
           </span>
         </button>
         <!-- Mobile menu button (phones only): flips data().menuOpen -->
-        <button type="button" class="icon-btn sm:hidden" @click="menuOpen = !menuOpen"
+        <button type="button" class="icon-btn md:hidden" @click="menuOpen = !menuOpen"
                 :aria-expanded="menuOpen" aria-controls="mobile-menu"
                 :aria-label="menuOpen ? 'Close menu' : 'Open menu'">
           <i v-if="menuOpen" class="fa-solid fa-xmark"></i>
@@ -103,11 +124,22 @@
     </nav>
 
     <!-- Mobile menu panel. v-show because it is opened and closed often. -->
-    <div id="mobile-menu" v-show="menuOpen" class="sm:hidden border-t border-line dark:border-night-line">
+    <div id="mobile-menu" v-show="menuOpen" class="md:hidden border-t border-line dark:border-night-line">
       <nav class="px-4 py-3 flex flex-col gap-1 text-base font-semibold" aria-label="Mobile">
         <a href="index.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Home</a>
         <a href="lessons.html" class="px-3 py-3 rounded-xl bg-white text-ink dark:bg-night-card dark:text-night-text" aria-current="page">Lessons</a>
         <a href="about.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">About</a>
+        <!-- Account links in the phone menu (same rules as the desktop navbar) -->
+        <div class="my-1 border-t border-line dark:border-night-line"></div>
+        <template v-if="user">
+          <p class="px-3 pt-2 pb-1 text-sm font-medium text-ink-muted dark:text-night-muted">Hi, {{ user.firstName }}</p>
+          <a v-if="user.role === 'admin'" href="admin.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Admin</a>
+          <button type="button" @click="logout" class="text-left px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Log out</button>
+        </template>
+        <template v-else>
+          <a href="login.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Log in</a>
+          <a href="signup.html" class="btn btn-primary mt-1">Sign up</a>
+        </template>
       </nav>
     </div>
   </header>
@@ -126,7 +158,8 @@
     </p>
     <!-- ===================== SEARCH + SORT BAR ===================== -->
     <div class="card mt-10 p-4 sm:p-5">
-      <!-- Search. v-model updates data().searchText on every key press, which re-runs
+      <!-- Search. v-model updates data().searchText on every key press. A watcher then calls
+           searchLessons(), which asks the server (GET /search?q=...). The answer re-runs
            filteredLessons → sortedLessons, so the cards update as you type (no button). -->
       <label class="relative block">
         <span class="sr-only">Search lessons</span>
@@ -143,7 +176,7 @@
         </button>
       </label>
 
-    <div class="mt-4 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
+    <div class="mt-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-4 sm:gap-6">
       <label class="flex items-center gap-3">
         <span class="text-sm font-semibold text-ink-soft dark:text-night-muted shrink-0">Sort by</span>
         <span class="relative">
@@ -179,9 +212,29 @@
     </div>
     </div>
 
-    <!-- ===================== EMPTY SEARCH RESULT =====================
-         v-if / v-else: either this friendly message OR the grid below. -->
-    <div v-if="sortedLessons.length === 0" class="card mt-6 p-10 text-center">
+    <!-- ===================== LOADING / ERROR / EMPTY / GRID =====================
+         One v-if / v-else-if / v-else chain, so only ONE of these four shows:
+         1. loading   → fetchLessons() is still waiting for GET /lessons
+         2. loadError → the API couldn't be reached
+         3. no lessons match the search
+         4. otherwise the grid of lesson cards -->
+    <div v-if="loading" class="card mt-6 p-10 text-center">
+      <i class="fa-solid fa-spinner fa-spin text-3xl text-ink-muted dark:text-night-muted"></i>
+      <p class="body-copy mt-4">Loading lessons…</p>
+      <p class="text-xs mt-2 text-ink-muted dark:text-night-muted">The server can take up to a minute to wake up the first time.</p>
+    </div>
+
+    <div v-else-if="loadError" class="card mt-6 p-10 text-center">
+      <div class="problem-circle w-16 h-16 mx-auto text-3xl">!</div>
+      <h2 class="section-title text-2xl mt-5">Couldn't load lessons</h2>
+      <p class="body-copy mt-2">{{ loadError }}</p>
+      <button type="button" class="btn btn-primary btn-sm mt-6" @click="fetchLessons">
+        <i class="fa-solid fa-rotate-right"></i> Try again
+      </button>
+    </div>
+
+    <!-- ===================== EMPTY SEARCH RESULT ===================== -->
+    <div v-else-if="sortedLessons.length === 0" class="card mt-6 p-10 text-center">
       <div class="problem-circle w-16 h-16 mx-auto text-3xl">?</div>
       <h2 class="section-title text-2xl mt-5">No lessons match “{{ searchText.trim() }}”</h2>
       <p class="body-copy mt-2">Try a subject like “maths”, a place like “Hendon”, or a price like “90”.</p>
@@ -193,16 +246,16 @@
     <!-- ===================== LESSON GRID ===================== -->
     <div v-else class="mt-6 grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
       <!-- v-for creates one card per lesson in the computed sortedLessons (a sorted copy of
-           data().lessons). :key="lesson.id" lets Vue move the existing cards when the order
+           data().lessons). :key="lesson._id" lets Vue move the existing cards when the order
            changes instead of rebuilding them. The card is an <article>, not a link, because
            it now holds a button (a button inside a link is invalid HTML). -->
-      <article v-for="lesson in sortedLessons" :key="lesson.id"
+      <article v-for="lesson in sortedLessons" :key="lesson._id"
                class="card card-hover p-6 flex flex-col"
-               :class="{ 'card-featured': lesson.id === featuredId }">
+               :class="{ 'card-featured': lesson._id === featuredId }">
         <div class="flex items-start justify-between gap-4">
           <!-- Coloured icon tile: colour picked from the lesson id, so it stays put when sorting -->
           <span class="w-12 h-12 rounded-xl flex items-center justify-center text-lg shrink-0"
-                :class="tileClass(lesson.id)">
+                :class="tileClass(lesson._id)">
             <i :class="lesson.icon"></i>
           </span>
           <p class="text-2xl font-extrabold tracking-tight">£{{ lesson.price }}</p>
@@ -210,7 +263,7 @@
 
         <div class="mt-5 flex items-center gap-2">
           <h2 class="text-xl font-extrabold tracking-tight dark:uppercase">
-            <a :href="'lesson.html?id=' + lesson.id" class="hover:underline underline-offset-4">{{ lesson.topic }}</a>
+            <a :href="'lesson.html?id=' + lesson._id" class="hover:underline underline-offset-4">{{ lesson.topic }}</a>
           </h2>
           <!-- v-if: the red "Full" tag only exists when no spaces are left -->
           <span v-if="lesson.space === 0" class="tag tag-red text-xs">Full</span>
@@ -236,11 +289,11 @@
           <button type="button" class="btn btn-primary btn-sm flex-1"
                   @click="addToCart(lesson)" :disabled="!canAddToCart(lesson)">
             <!-- Label: "Added ✓" for ~1s after a click, "Fully booked" at 0, otherwise "Add to cart" -->
-            <template v-if="lastAddedId === lesson.id">Added ✓</template>
+            <template v-if="lastAddedId === lesson._id">Added ✓</template>
             <template v-else-if="lesson.space === 0"><i class="fa-solid fa-ban"></i> Fully booked</template>
             <template v-else><i class="fa-solid fa-cart-plus"></i> Add to cart</template>
           </button>
-          <a :href="'lesson.html?id=' + lesson.id" class="btn btn-secondary btn-sm" :aria-label="'Details for ' + lesson.topic">
+          <a :href="'lesson.html?id=' + lesson._id" class="btn btn-secondary btn-sm" :aria-label="'Details for ' + lesson.topic">
             Details
           </a>
         </div>
@@ -259,15 +312,15 @@
       <!-- One row per lesson in the cart. cartItems is computed: it groups the ids in
            cart (e.g. [1, 1, 4]) into { lesson, quantity, lineTotal } objects. -->
       <ul class="mt-10 space-y-3">
-        <li v-for="item in cartItems" :key="item.lesson.id"
+        <li v-for="item in cartItems" :key="item.lesson._id"
             class="card p-4 sm:p-5 flex flex-wrap sm:flex-nowrap items-center gap-4">
           <span class="w-12 h-12 rounded-xl flex items-center justify-center text-lg shrink-0"
-                :class="tileClass(item.lesson.id)">
+                :class="tileClass(item.lesson._id)">
             <i :class="item.lesson.icon"></i>
           </span>
 
           <div class="flex-1 min-w-[8rem]">
-            <a :href="'lesson.html?id=' + item.lesson.id"
+            <a :href="'lesson.html?id=' + item.lesson._id"
                class="font-extrabold tracking-tight text-lg dark:uppercase hover:underline underline-offset-4">{{ item.lesson.topic }}</a>
             <p class="text-sm text-ink-muted dark:text-night-muted flex items-center gap-1.5">
               <i class="fa-solid fa-location-dot text-red"></i> {{ item.lesson.location }}
@@ -282,7 +335,7 @@
           <p class="w-24 text-right text-lg font-extrabold tracking-tight">{{ formatPrice(item.lineTotal) }}</p>
 
           <!-- @click removes ONE space of this lesson (not the whole line) -->
-          <button type="button" class="btn btn-secondary btn-sm" @click="removeFromCart(item.lesson.id)"
+          <button type="button" class="btn btn-secondary btn-sm" @click="removeFromCart(item.lesson._id)"
                   :aria-label="'Remove one ' + item.lesson.topic + ' space'">
             <i class="fa-regular fa-trash-can text-red"></i> Remove
           </button>
@@ -349,9 +402,13 @@
 
         <!-- Always visible; :disabled until canCheckout (valid name + phone + something in the cart) -->
         <button type="submit" class="btn btn-primary w-full mt-4" :disabled="!canCheckout">
-          <i class="fa-solid fa-lock"></i> Checkout · {{ formatPrice(cartTotal) }}
+          <!-- isSubmitting is true while POST /orders and PUT /lessons/:id are running -->
+          <template v-if="isSubmitting"><i class="fa-solid fa-spinner fa-spin"></i> Placing order…</template>
+          <template v-else><i class="fa-solid fa-lock"></i> Checkout · {{ formatPrice(cartTotal) }}</template>
         </button>
-        <p v-if="!canCheckout" class="mt-3 text-xs text-center text-ink-muted dark:text-night-muted">
+        <!-- The server's error message, if the order was refused or the API couldn't be reached -->
+        <p v-if="orderError" class="mt-3 text-sm text-center text-red-dark dark:text-red">{{ orderError }}</p>
+        <p v-else-if="!isNameValid || !isPhoneValid" class="mt-3 text-xs text-center text-ink-muted dark:text-night-muted">
           Enter a valid name and phone number to check out.
         </p>
       </form>
@@ -406,7 +463,7 @@
       <a href="index.html" class="flex items-center gap-2.5">
         <span class="logo-bars" aria-hidden="true"><span></span><span></span><span></span></span>
         <span class="flex flex-col leading-none">
-          <span class="text-lg font-extrabold tracking-tight">Classbar</span>
+          <span class="text-lg font-extrabold tracking-tight">{{ sitename }}</span>
           <span class="logo-sub mt-0.5 whitespace-nowrap">AFTER SCHOOL</span>
         </span>
       </a>
@@ -424,8 +481,611 @@
 
 <!-- Vue 3 (global build) then the page logic -->
 <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
-<script src="js/lessons-data.js"></script>
-<script src="js/cart.js"></script>
-<script src="js/lessons.js"></script>
+<script>
+  // ===================================================================
+  // Lessons page Vue app (Vue 3, Options API).
+  // Same structure as the Week 9 workshop: BASE_URL, createApp, data(),
+  // created() → fetchLessons(), then methods that use fetch() with async/await.
+  //   created()  → fetchLessons()    GET  /lessons        (load the lessons)
+  //   typing     → searchLessons()   GET  /search?q=...   (search in MongoDB)
+  //   checkout   → submitOrder()     POST /orders, then PUT /lessons/:id, then reload
+  // ===================================================================
+
+  // Where the Express API lives. Swap the two lines to test with my local server.
+  const BASE_URL = "https://M01115149-after-school.onrender.com";
+  // const BASE_URL = "http://localhost:3000";   // local testing
+
+  const { createApp } = Vue;
+
+  // Every class starts with this many spaces (used for the 5-dot indicator)
+  const MAX_SPACES = 5;
+
+  // How long the "Added ✓" label stays on a button, in milliseconds
+  const ADDED_FEEDBACK_MS = 1000;
+
+  // localStorage keys: the cart is shared with lesson.html, the theme with every page
+  const CART_KEY = 'classbar-cart';
+  const THEME_KEY = 'classbar-theme';
+  const TOKEN_KEY = 'classbar-token';   // the login token (see "Login session" below)
+  const USER_KEY = 'classbar-user';     // the logged-in user's details
+
+  // Timer for the "Added ✓" label. Kept outside data() because the page never displays it,
+  // so it doesn't need to be reactive.
+  let addedTimer = null;
+
+  // Checkout validation patterns (regular expressions):
+  //   ^      = start of the text      $ = end of the text
+  //   [ ]    = "any ONE of these characters"
+  //   +      = "one or more" of the thing before it
+  // Because of ^ and $, the WHOLE value must match, not just part of it.
+  //
+  // NAME_PATTERN:  [A-Za-z\s] = an uppercase letter (A-Z), a lowercase letter (a-z),
+  //                or whitespace (\s = space, tab…)
+  //                → letters and spaces only, at least one character. "Sam Taylor" ✓  "Sam2" ✗
+  // PHONE_PATTERN: [0-9] = any digit from 0 to 9
+  //                → digits only, at least one. "07123456789" ✓  "07123 456" ✗  "+44…" ✗
+  const NAME_PATTERN = /^[A-Za-z\s]+$/;
+  const PHONE_PATTERN = /^[0-9]+$/;
+
+  createApp({
+    // data() returns the reactive state used in this page's HTML
+    data() {
+      return {
+        // Shown in the navbar logo: {{ sitename }}
+        sitename: "Classbar",
+
+        // The logged-in user from localStorage ({ _id, firstName, lastName, email, role }), or null
+        user: this.loadUser(),
+
+        // Current theme. The small script in <head> has already set the "dark" class
+        // on <html>, so we just read it.
+        isDark: document.documentElement.classList.contains('dark'),
+
+        // Mobile menu (phones only): open/closed, toggled by the menu button in the navbar
+        menuOpen: false,
+
+        // Shown in the footer: © {{ year }} Classbar
+        year: new Date().getFullYear(),
+
+        // Starts empty; fetchLessons() fills it with the lessons from GET /lessons
+        lessons: [],
+
+        // true while the lessons are loading; an error message if the API can't be reached
+        loading: true,
+        loadError: '',
+
+        // The _ids of the lessons that match the search, from GET /search.
+        // null = no search typed, so every lesson is shown.
+        matchingIds: null,
+
+        maxSpaces: MAX_SPACES,
+
+        // The cart holds lesson _ids, one entry per space booked.
+        // Booking Maths twice and Art once gives [mathsId, mathsId, artId].
+        // It's loaded from localStorage in created().
+        cart: [],
+
+        // true while the order is being sent (stops a double click sending it twice)
+        isSubmitting: false,
+
+        // Error message if the order couldn't be placed ('' = no error)
+        orderError: '',
+
+        // _id of the lesson whose button should show "Added ✓" right now (null = none)
+        lastAddedId: null,
+
+        // Which view is showing: false = lesson list, true = cart (switched with v-if / v-else).
+        // lessons.html?view=cart (the link on the details page) opens straight on the cart.
+        showCart: false,
+
+        // Checkout form fields, bound with v-model
+        customerName: '',
+        customerPhone: '',
+
+        // Summary shown in the confirmation modal after checkout (null = modal closed)
+        confirmedOrder: null,
+
+        // Text in the search box (bound with v-model). Empty = show every lesson.
+        searchText: '',
+
+        // Sorting state. sortBy holds a lesson field name; both are bound in the HTML
+        sortBy: 'topic',     // 'topic' | 'location' | 'price' | 'space'
+        sortOrder: 'asc',    // 'asc' | 'desc'
+
+        // Options for the <select> (value = lesson field, label = what the user sees)
+        sortOptions: [
+          { value: 'topic',    label: 'Subject' },
+          { value: 'location', label: 'Location' },
+          { value: 'price',    label: 'Price' },
+          { value: 'space',    label: 'Spaces' }
+        ],
+
+        orderOptions: [
+          { value: 'asc',  label: 'Ascending',  icon: 'fa-arrow-up-short-wide' },
+          { value: 'desc', label: 'Descending', icon: 'fa-arrow-down-wide-short' }
+        ]
+      };
+    },
+
+    // created() runs as soon as the app starts, before the page is drawn.
+    // That's where we load the data (same as the workshop: created() { this.fetchData(); }).
+    created() {
+      this.cart = this.loadCart();
+      // Logged in? Start the checkout name with the user's name (still editable and validated)
+      this.customerName = this.fullName();
+      this.showCart = new URLSearchParams(window.location.search).get('view') === 'cart' && this.cart.length > 0;
+      this.followSystemTheme();
+      this.fetchLessons();
+    },
+
+    computed: {
+      lessonCount() {
+        return this.lessons.length;
+      },
+
+      // ----- The computed chain: lessons → filteredLessons → sortedLessons -----
+      // 1. lessons          all the lessons from GET /lessons (data)
+      // 2. filteredLessons  only the ones the server said match     (reads lessons, matchingIds)
+      // 3. sortedLessons    those, in the chosen order               (reads filteredLessons, sortBy, sortOrder)
+      // The v-for uses sortedLessons. Search runs BEFORE sorting, so we only sort what's shown.
+      // Each step is cached and re-runs only when something it reads changes.
+
+      // Step 2: the lessons whose _id is in the search result (all of them when there's no search).
+      // We filter our OWN lessons list instead of showing the search result directly, so the
+      // cards keep the spaces already taken off for the cart.
+      filteredLessons() {
+        if (this.matchingIds === null) return this.lessons;
+        return this.lessons.filter(lesson => this.matchingIds.includes(lesson._id));
+      },
+
+      // Step 3: a sorted COPY of filteredLessons, used by the v-for.
+      // Vue tracks which reactive data this function reads (filteredLessons, sortBy, sortOrder).
+      // When any of them changes — e.g. the user picks "Price" — Vue re-runs it
+      // automatically and the cards re-render. Otherwise the cached result is reused.
+      sortedLessons() {
+        const field = this.sortBy;
+        const direction = this.sortOrder === 'asc' ? 1 : -1;
+
+        // [...] copies the array, because .sort() changes the array it is called on —
+        // and filteredLessons is a cached computed value that must not be changed.
+        return [...this.filteredLessons].sort((a, b) => {
+          const x = a[field];
+          const y = b[field];
+
+          // Strings (topic, location) compare alphabetically; numbers (price, space) by value
+          const result = typeof x === 'string' ? x.localeCompare(y) : x - y;
+
+          // Descending flips the sign. Ties fall back to topic A–Z so the order is predictable.
+          return result * direction || a.topic.localeCompare(b.topic);
+        });
+      },
+
+      // e.g. "3 of 12 lessons · sorted by price, ascending"
+      sortSummary() {
+        const label = this.sortOptions.find(o => o.value === this.sortBy).label.toLowerCase();
+        const order = this.sortOrder === 'asc' ? 'ascending' : 'descending';
+        return `${this.filteredLessons.length} of ${this.lessonCount} lessons · sorted by ${label}, ${order}`;
+      },
+
+      // The cheapest lesson gets the "featured" card (green border in dark mode)
+      featuredId() {
+        if (this.lessons.length === 0) return null;   // still loading: nothing to feature
+        return this.lessons.reduce((best, l) => (l.price < best.price ? l : best))._id;
+      },
+
+      // Groups the cart ids into one row per lesson for the cart view.
+      // [mathsId, mathsId, artId] becomes:
+      //   [{ lesson: Maths, quantity: 2, lineTotal: 200 }, { lesson: Art, quantity: 1, lineTotal: 80 }]
+      // Rows stay in the order each lesson was first added.
+      cartItems() {
+        const counts = new Map();                       // id -> how many times it appears
+        for (const id of this.cart) {
+          counts.set(id, (counts.get(id) || 0) + 1);
+        }
+
+        const items = [];
+        for (const [id, quantity] of counts) {
+          const lesson = this.lessons.find(l => l._id === id);  // look the lesson up by _id
+          if (lesson) {
+            items.push({ lesson, quantity, lineTotal: lesson.price * quantity });
+          }
+        }
+        return items;
+      },
+
+      // Sum of every line total (a number; formatPrice() adds the £ and pence)
+      cartTotal() {
+        return this.cartItems.reduce((sum, item) => sum + item.lineTotal, 0);
+      },
+
+      // Validation lives in computed properties: each one re-runs only when its field
+      // changes, and the template can use the result in several places (tick, hint,
+      // red border, button) without re-testing the regex each time.
+      // .test() returns true if the text matches the pattern. An empty field is false.
+      isNameValid() {
+        return NAME_PATTERN.test(this.customerName);
+      },
+
+      isPhoneValid() {
+        return PHONE_PATTERN.test(this.customerPhone);
+      },
+
+      // The Checkout button is enabled only when all of these are true
+      // (and not while an order is already being sent)
+      canCheckout() {
+        return this.isNameValid && this.isPhoneValid && this.cart.length > 0 && !this.isSubmitting;
+      }
+    },
+
+    // watch runs a function whenever a piece of data changes.
+    watch: {
+      // deep: true is needed because push() and splice() change the array's contents,
+      // not the array itself. Saving here means addToCart and removeFromCart don't each
+      // have to remember to save.
+      cart: {
+        handler() {
+          this.saveCart();
+        },
+        deep: true
+      },
+
+      // Search as you type: every change to the search box asks the server again.
+      searchText() {
+        this.searchLessons();
+      }
+    },
+
+    methods: {
+      // ----------------------------------------------------------------
+      // Login session (the same small block is on every page)
+      // ----------------------------------------------------------------
+      // HOW THE TOKEN WORKS
+      // 1. login.html sends the email + password to POST /auth/login.
+      // 2. The server replies with a long random token and the user's details.
+      //    saveSession() keeps both in localStorage, so every page can read them.
+      // 3. Requests that need a login go through authFetch(), which adds the header
+      //      Authorization: Bearer <token>
+      //    The server looks the token up in its "sessions" collection to see who we are.
+      // 4. If the server answers 401 (token expired, or logged out somewhere else),
+      //    authFetch() clears the saved session, so the page shows "Log in" again.
+      //
+      // WHY localStorage — AND ITS RISK (XSS)
+      // localStorage is simple and survives page changes and refreshes. The downside:
+      // any JavaScript running on the page can read it, so if an attacker ever managed
+      // to inject a script into the site (an "XSS" attack) it could steal the token.
+      // The safer option is an httpOnly cookie, which JavaScript can't read at all, but
+      // that needs extra cookie + CORS setup between GitHub Pages and Render. For this
+      // coursework I use localStorage and keep the risk low: Vue's {{ }} always escapes
+      // text (so typed input can't turn into a script), I never use v-html, the only
+      // scripts loaded are my own plus the Vue/Tailwind CDNs, and sessions expire after 7 days.
+
+      // The saved user ({ _id, firstName, lastName, email, role }), or null if logged out
+      loadUser() {
+        try { return JSON.parse(localStorage.getItem(USER_KEY)); } catch (e) { return null; }
+      },
+
+      getToken() {
+        try { return localStorage.getItem(TOKEN_KEY); } catch (e) { return null; }
+      },
+
+      // Keep the token and the user after logging in
+      saveSession(token, user) {
+        try {
+          localStorage.setItem(TOKEN_KEY, token);
+          localStorage.setItem(USER_KEY, JSON.stringify(user));
+        } catch (e) { /* storage blocked: the login only lasts for this page */ }
+        this.user = user;
+      },
+
+      // Forget the token and the user (logged out, or the token stopped working)
+      clearSession() {
+        try {
+          localStorage.removeItem(TOKEN_KEY);
+          localStorage.removeItem(USER_KEY);
+        } catch (e) { /* ignore */ }
+        this.user = null;
+      },
+
+      // fetch() plus the "Authorization: Bearer <token>" header (when logged in).
+      // Used for every request that needs — or can use — a login.
+      async authFetch(url, options = {}) {
+        const headers = { ...(options.headers || {}) };   // copy, so the caller's object isn't changed
+        const token = this.getToken();
+        if (token) headers.Authorization = 'Bearer ' + token;
+
+        let response = await fetch(url, { ...options, headers });
+        if (response.status === 401) this.clearSession();   // the token isn't valid any more
+        return response;
+      },
+
+      // "Log out" in the navbar: tell the server to delete the session, forget it here, go home
+      async logout() {
+        try {
+          await this.authFetch(BASE_URL + "/auth/logout", { method: "POST" });
+        } catch (e) { /* server unreachable: still log out on this device */ }
+        this.clearSession();
+        window.location.href = 'index.html';
+      },
+
+      // ----------------------------------------------------------------
+      // Talking to the API
+      // ----------------------------------------------------------------
+
+      // GET /lessons — load every lesson (workshop pattern: await fetch, then await .json())
+      async fetchLessons() {
+        this.loading = true;
+        this.loadError = '';
+        try {
+          let response = await fetch(BASE_URL + "/lessons");
+          // response.ok is false for errors like 404 or 500, so treat those as a failure too
+          if (!response.ok) throw new Error('Server error ' + response.status);
+          const lessons = await response.json();
+
+          // Drop cart ids for lessons that no longer exist (e.g. deleted by the admin)
+          this.cart = this.cart.filter(id => lessons.some(l => l._id === id));
+
+          // Take off the spaces already in this browser's cart (reserved, not bought yet)
+          this.lessons = lessons.map(lesson => ({
+            ...lesson,
+            space: Math.max(0, lesson.space - this.countInCart(lesson._id))
+          }));
+        } catch (error) {
+          // fetch() itself throws if the server can't be reached at all
+          this.loadError = 'We couldn\'t reach the lessons server. Please try again in a moment.';
+        }
+        this.loading = false;
+      },
+
+      // GET /search?q=... — ask the server which lessons match the search box.
+      // The server checks topic, location, price and spaces in MongoDB.
+      async searchLessons() {
+        // Trimmed, and a leading "£" is removed so "£90" finds price 90
+        const q = this.searchText.trim().replace(/^£/, '');
+
+        // Empty box: show every lesson again, no need to ask the server
+        if (q === '') {
+          this.matchingIds = null;
+          return;
+        }
+
+        try {
+          // encodeURIComponent makes the text safe to put in a URL
+          // (e.g. a space becomes %20, "&" won't break the query string)
+          let response = await fetch(BASE_URL + "/search?q=" + encodeURIComponent(q));
+          if (!response.ok) return;
+          const results = await response.json();
+
+          // Typing fast sends several requests, and the answers can arrive out of order.
+          // Only use this answer if the box still holds the text we searched for.
+          if (q !== this.searchText.trim().replace(/^£/, '')) return;
+
+          this.matchingIds = results.map(lesson => lesson._id);
+        } catch (error) {
+          // Server unreachable: keep showing the last results
+        }
+      },
+
+      // Checkout: POST the order, PUT the new spaces, then reload the lessons.
+      async submitOrder() {
+        // Guard: the button is disabled when this is false, but Enter could still submit
+        if (!this.canCheckout) return;
+
+        // The order in the exact shape POST /orders expects:
+        //   lessonIDs: each lesson's _id once      e.g. [mathsId, artId]
+        //   spaces:    how many of each, same order e.g. [2, 1]  → 2 × Maths, 1 × Art
+        const order = {
+          name: this.customerName,
+          phone: this.customerPhone,
+          lessonIDs: this.cartItems.map(item => item.lesson._id),
+          spaces: this.cartItems.map(item => item.quantity)
+        };
+
+        this.isSubmitting = true;   // disables the button until we're done
+        this.orderError = '';
+
+        try {
+          // 1. POST /orders — save the order (same as addProduct() in the workshop).
+          //    authFetch adds the login token if there is one, so the server can link the
+          //    order to the account. Guests have no token and can still order.
+          let response = await this.authFetch(BASE_URL + "/orders", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(order)
+          });
+          const result = await response.json();
+          // If the server refused (e.g. 400 validation error), show its message
+          if (!response.ok) throw new Error(result.error || 'The order was not accepted');
+
+          // 2. PUT /lessons/:id — update the spaces left for each lesson in the order
+          //    (same as saveProduct() in the workshop). item.lesson.space is already the
+          //    new number: it went down by one every time the lesson was added to the cart.
+          for (const item of this.cartItems) {
+            await fetch(BASE_URL + "/lessons/" + item.lesson._id, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ space: item.lesson.space })
+            });
+          }
+
+          // Save a summary for the confirmation modal. We need a copy because the cart
+          // is emptied straight after this.
+          this.confirmedOrder = {
+            orderId: result.orderId,
+            name: order.name,
+            phone: order.phone,
+            items: this.cartItems.map(item => ({
+              id: item.lesson._id,
+              topic: item.lesson.topic,
+              location: item.lesson.location,
+              quantity: item.quantity,
+              lineTotal: item.lineTotal
+            })),
+            total: this.cartTotal
+          };
+
+          // Empty the cart. showCart stays true, so the confirmation shows on top of the
+          // cart view (this is why the "empty cart → back to list" rule lives in removeFromCart).
+          this.cart = [];
+
+          // 3. Reload the lessons, so every card shows the real spaces from the database
+          //    (like the workshop calling this.fetchData() after every change)
+          await this.fetchLessons();
+
+          // $nextTick waits until Vue has drawn the modal, then moves keyboard focus to its button
+          this.$nextTick(() => this.$refs.confirmButton.focus());
+        } catch (error) {
+          this.orderError = 'Sorry, your order could not be placed: ' + error.message;
+        }
+
+        this.isSubmitting = false;
+      },
+
+      // ----------------------------------------------------------------
+      // Cart saved in localStorage (shared with lesson.html, kept after a refresh)
+      // ----------------------------------------------------------------
+
+      // Read the saved cart. localStorage can throw or hold junk, so guard both.
+      // Only text ids (MongoDB _ids) are kept.
+      loadCart() {
+        try {
+          const ids = JSON.parse(localStorage.getItem(CART_KEY));
+          return Array.isArray(ids) ? ids.filter(id => typeof id === 'string') : [];
+        } catch (e) {
+          return [];
+        }
+      },
+
+      saveCart() {
+        try { localStorage.setItem(CART_KEY, JSON.stringify(this.cart)); } catch (e) { /* ignore */ }
+      },
+
+      // How many spaces of one lesson are in the cart
+      countInCart(lessonId) {
+        return this.cart.filter(id => id === lessonId).length;
+      },
+
+      // ----------------------------------------------------------------
+      // Light / dark mode
+      // ----------------------------------------------------------------
+
+      // Flip light/dark, update <html>, and remember the choice in localStorage
+      toggleTheme() {
+        this.isDark = !this.isDark;
+        document.documentElement.classList.toggle('dark', this.isDark);
+        try { localStorage.setItem(THEME_KEY, this.isDark ? 'dark' : 'light'); } catch (e) { /* ignore */ }
+      },
+
+      // If the user hasn't picked a theme themselves, follow the device when it changes
+      followSystemTheme() {
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', event => {
+          let saved = null;
+          try { saved = localStorage.getItem(THEME_KEY); } catch (e) { /* ignore */ }
+          if (saved === null) {
+            this.isDark = event.matches;
+            document.documentElement.classList.toggle('dark', this.isDark);
+          }
+        });
+      },
+
+      // ----------------------------------------------------------------
+      // Page helpers
+      // ----------------------------------------------------------------
+
+      // Cycle red → yellow → green for the icon tiles, based on where the lesson is in the
+      // list from the server (not its sorted position, so a lesson keeps its colour after sorting)
+      tileClass(id) {
+        const index = this.lessons.findIndex(l => l._id === id);
+        return [
+          'bg-red-light text-red-dark dark:bg-night-raised dark:text-red',
+          'bg-yellow-light text-ink dark:bg-night-raised dark:text-yellow',
+          'bg-green-light text-green-deep dark:bg-night-raised dark:text-green'
+        ][Math.max(index, 0) % 3];
+      },
+
+      // "No spaces left" / "1 space left" / "5 spaces left"
+      spacesLabel(space) {
+        if (space === 0) return 'No spaces left';
+        return space + (space === 1 ? ' space' : ' spaces') + ' left';
+      },
+
+      clearSearch() {
+        this.searchText = '';
+      },
+
+      // True while the lesson still has a space; used by :disabled on the button
+      canAddToCart(lesson) {
+        return lesson.space > 0;
+      },
+
+      // Book one space: add the _id to the cart and take one space off the lesson.
+      // `lesson` is the same reactive object that lives in this.lessons (sortedLessons
+      // copies the array, not the objects), so changing lesson.space here changes the
+      // real data. Vue's reactivity tracks every place the template reads lesson.space —
+      // the "x spaces left" text, the 5 dots, the "Full" tag, the button label and
+      // :disabled — and re-renders just those parts straight away. No manual DOM updates.
+      addToCart(lesson) {
+        // Guard: the button is disabled at 0, but never trust the UI alone
+        if (!this.canAddToCart(lesson)) return;
+
+        this.cart.push(lesson._id);
+        lesson.space--;          // the cart watcher saves to localStorage
+
+        // Show "Added ✓" on this button, then clear it after ~1 second.
+        // clearTimeout first, so fast repeat clicks restart the timer instead of
+        // an older timer clearing the label too early.
+        this.lastAddedId = lesson._id;
+        clearTimeout(addedTimer);
+        addedTimer = setTimeout(() => { this.lastAddedId = null; }, ADDED_FEEDBACK_MS);
+      },
+
+      // Remove ONE space of a lesson: [maths, maths, art] → removeFromCart(maths) → [maths, art].
+      // indexOf finds the first matching id and splice(index, 1) removes just that entry.
+      removeFromCart(lessonId) {
+        const index = this.cart.indexOf(lessonId);
+        if (index === -1) return;            // not in the cart: nothing to do
+
+        this.cart.splice(index, 1);
+
+        // Give the space back to the class (reactive, so its card updates too)
+        const lesson = this.lessons.find(l => l._id === lessonId);
+        if (lesson) lesson.space++;
+
+        // Leave the cart view once it's empty. This check lives HERE rather than in a
+        // watcher on purpose: removing the last item is the only time we want to jump
+        // back. Checkout also empties the cart, but there we want to stay on the cart
+        // view to show a confirmation — a watcher would fire then too.
+        if (this.cart.length === 0) {
+          this.showCart = false;
+        }
+      },
+
+      // "Back to lessons" in the confirmation: clear the form and return to the list
+      closeConfirmation() {
+        this.confirmedOrder = null;
+        this.customerName = this.fullName();
+        this.customerPhone = '';
+        this.showCart = false;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      },
+
+      // Switch between the lesson list and the cart (the navbar button)
+      toggleCart() {
+        if (!this.showCart && this.cart.length === 0) return;   // nothing to show yet
+        this.showCart = !this.showCart;
+        window.scrollTo({ top: 0, behavior: 'smooth' });       // new view starts at the top
+      },
+
+      // The logged-in user's full name, e.g. "Sam Taylor" ('' for a guest)
+      fullName() {
+        return this.user ? this.user.firstName + ' ' + this.user.lastName : '';
+      },
+
+      // 280 → "£280.00"
+      formatPrice(amount) {
+        return '£' + amount.toFixed(2);
+      }
+    }
+  }).mount('#app');
+</script>
 </body>
 </html>
