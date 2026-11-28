@@ -78,9 +78,10 @@
         <a href="about.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">About</a>
         <!-- Account links (tablet and desktop). user comes from localStorage in data():
              logged out → "Log in" + a green "Sign up" pill;
-             logged in  → "Hi, name", "Admin" (admins only) and "Log out". -->
+             logged in  → "Hi, name" (links to account.html), "Admin" (admins only) and "Log out". -->
         <template v-if="user">
-          <span class="hidden md:inline text-ink dark:text-night-text font-semibold">Hi, {{ user.firstName }}</span>
+          <!-- "Hi, name" opens the account page (profile, orders, log out) -->
+          <a href="account.html" class="hidden md:inline text-ink dark:text-night-text font-semibold hover:underline underline-offset-4" title="My account">Hi, {{ user.firstName }}</a>
           <a v-if="user.role === 'admin'" href="admin.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Admin</a>
           <button type="button" class="hidden md:inline hover:text-ink dark:hover:text-night-text" @click="logout">Log out</button>
         </template>
@@ -117,6 +118,7 @@
         <div class="my-1 border-t border-line dark:border-night-line"></div>
         <template v-if="user">
           <p class="px-3 pt-2 pb-1 text-sm font-medium text-ink-muted dark:text-night-muted">Hi, {{ user.firstName }}</p>
+          <a href="account.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">My account</a>
           <a v-if="user.role === 'admin'" href="admin.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Admin</a>
           <button type="button" @click="logout" class="text-left px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Log out</button>
         </template>
@@ -391,6 +393,7 @@
 
 <!-- Vue 3 (global build) then the page logic -->
 <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="js/config.js"></script>
 <script src="js/home-data.js"></script>
 <script>
   // ===================================================================
@@ -398,10 +401,8 @@
   // Same structure as the other pages: BASE_URL, createApp, data(), created(), methods.
   // ===================================================================
 
-  // Where the Express API lives (same on every page). This page only shows fixed
-  // text, so it doesn't call the API — the lessons are loaded on lessons.html.
-  // const BASE_URL = "https://M01115149-after-school.onrender.com";
-  const BASE_URL = "http://localhost:3000";   // local testing
+  // BASE_URL (the address of the Express API) is set once for the whole site in js/config.js,
+  // which is loaded above this script.
 
   const { createApp } = Vue;
 

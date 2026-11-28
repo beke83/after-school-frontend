@@ -77,9 +77,10 @@
         <a href="about.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">About</a>
         <!-- Account links (tablet and desktop). user comes from localStorage in data():
              logged out → "Log in" + a green "Sign up" pill;
-             logged in  → "Hi, name", "Admin" (admins only) and "Log out". -->
+             logged in  → "Hi, name" (links to account.html), "Admin" (admins only) and "Log out". -->
         <template v-if="user">
-          <span class="hidden md:inline text-ink dark:text-night-text font-semibold">Hi, {{ user.firstName }}</span>
+          <!-- "Hi, name" opens the account page (profile, orders, log out) -->
+          <a href="account.html" class="hidden md:inline text-ink dark:text-night-text font-semibold hover:underline underline-offset-4" title="My account">Hi, {{ user.firstName }}</a>
           <a v-if="user.role === 'admin'" href="admin.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Admin</a>
           <button type="button" class="hidden md:inline hover:text-ink dark:hover:text-night-text" @click="logout">Log out</button>
         </template>
@@ -116,6 +117,7 @@
         <div class="my-1 border-t border-line dark:border-night-line"></div>
         <template v-if="user">
           <p class="px-3 pt-2 pb-1 text-sm font-medium text-ink-muted dark:text-night-muted">Hi, {{ user.firstName }}</p>
+          <a href="account.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">My account</a>
           <a v-if="user.role === 'admin'" href="admin.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Admin</a>
           <button type="button" @click="logout" class="text-left px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Log out</button>
         </template>
@@ -134,7 +136,7 @@
         <span class="eyebrow dark:hidden"><i class="fa-solid fa-user-plus text-yellow-dark"></i> New account</span>
         <p class="code-label hidden dark:block">// create an account</p>
         <h1 class="headline text-4xl sm:text-5xl mt-6">Join <span class="highlight">{{ sitename }}</span></h1>
-        <p class="body-copy mt-4">Keep your details handy for next time. You can still book as a guest.</p>
+        <p class="body-copy mt-4">Create an account to book lessons and keep track of your orders.</p>
       </div>
 
       <!-- @submit.prevent: Enter or the button calls signup() without reloading the page -->
@@ -221,7 +223,7 @@
         <!-- The server's error message (e.g. 409: the email already has an account) -->
         <p v-if="errorMessage" class="mt-2 text-sm text-red-dark dark:text-red" role="alert">
           {{ errorMessage }}
-          <a v-if="emailTaken" href="login.html" class="font-semibold underline underline-offset-4">Log in instead</a>
+          <a v-if="emailTaken" :href="'login.html' + (next ? '?next=' + next : '')" class="font-semibold underline underline-offset-4">Log in instead</a>
         </p>
 
         <!-- :disabled until every field is valid (computed canSubmit) -->
@@ -231,7 +233,7 @@
         </button>
 
         <p class="mt-5 text-sm text-center body-copy">
-          Already have an account? <a href="login.html" class="font-semibold underline underline-offset-4">Log in</a>
+          Already have an account? <a :href="'login.html' + (next ? '?next=' + next : '')" class="font-semibold underline underline-offset-4">Log in</a>
         </p>
       </form>
     </div>
@@ -262,15 +264,23 @@
 
 <!-- Vue 3 (global build) then the page logic -->
 <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="js/config.js"></script>
 <script>
   // ===================================================================
   // Sign up page Vue app (Vue 3, Options API).
   //   signup() → POST /auth/signup → on success go to verify.html?email=...
   // ===================================================================
 
-  // Where the Express API lives. Swap the two lines to test with my local server.
-  const BASE_URL = "https://M01115149-after-school.onrender.com";
-  // const BASE_URL = "http://localhost:3000";   // local testing
+  // BASE_URL (the address of the Express API) is set once for the whole site in js/config.js,
+  // which is loaded above this script.
+
+  // ?next= — where to go after logging in. The cart's "Log in to check out" button opens
+  // login.html?next=checkout, and account.html sends logged-out visitors to ?next=account.
+  // It's passed along login → sign up → verify → login, so the user ends up where they started.
+  // Only these two words are accepted: a link like ?next=https://evil.site can't send
+  // the user to another website (that trick is called an "open redirect").
+  const nextInLink = new URLSearchParams(window.location.search).get('next');
+  const NEXT = (nextInLink === 'checkout' || nextInLink === 'account') ? nextInLink : '';
 
   const { createApp } = Vue;
 
@@ -318,7 +328,10 @@
 
         // Error from the server ('' = none); emailTaken adds a "Log in instead" link
         errorMessage: '',
-        emailTaken: false
+        emailTaken: false,
+
+        // Where to go after verifying + logging in ('' = the usual page), see NEXT above
+        next: NEXT
       };
     },
 
@@ -388,7 +401,7 @@
 
           if (response.ok) {
             // Next step: type the code from the email. encodeURIComponent makes the email safe in a URL.
-            window.location.href = 'verify.html?email=' + encodeURIComponent(result.email);
+            window.location.href = 'verify.html?email=' + encodeURIComponent(result.email) + (this.next ? '&next=' + this.next : '');
             return;
           }
           // 400 (a field the server didn't accept) or 409 (email already used)

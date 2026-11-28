@@ -77,9 +77,10 @@
         <a href="about.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">About</a>
         <!-- Account links (tablet and desktop). user comes from localStorage in data():
              logged out → "Log in" + a green "Sign up" pill;
-             logged in  → "Hi, name", "Admin" (admins only) and "Log out". -->
+             logged in  → "Hi, name" (links to account.html), "Admin" (admins only) and "Log out". -->
         <template v-if="user">
-          <span class="hidden md:inline text-ink dark:text-night-text font-semibold">Hi, {{ user.firstName }}</span>
+          <!-- "Hi, name" opens the account page (profile, orders, log out) -->
+          <a href="account.html" class="hidden md:inline text-ink dark:text-night-text font-semibold hover:underline underline-offset-4" title="My account">Hi, {{ user.firstName }}</a>
           <a v-if="user.role === 'admin'" href="admin.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Admin</a>
           <button type="button" class="hidden md:inline hover:text-ink dark:hover:text-night-text" @click="logout">Log out</button>
         </template>
@@ -116,6 +117,7 @@
         <div class="my-1 border-t border-line dark:border-night-line"></div>
         <template v-if="user">
           <p class="px-3 pt-2 pb-1 text-sm font-medium text-ink-muted dark:text-night-muted">Hi, {{ user.firstName }}</p>
+          <a href="account.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">My account</a>
           <a v-if="user.role === 'admin'" href="admin.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Admin</a>
           <button type="button" @click="logout" class="text-left px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Log out</button>
         </template>
@@ -134,7 +136,9 @@
         <span class="eyebrow dark:hidden"><i class="fa-solid fa-right-to-bracket text-yellow-dark"></i> Welcome back</span>
         <p class="code-label hidden dark:block">// log in</p>
         <h1 class="headline text-4xl sm:text-5xl mt-6">Log <span class="highlight">in</span></h1>
-        <p class="body-copy mt-4">Log in to book with your saved details.</p>
+        <!-- Coming from the cart: say why they're here (their cart is kept) -->
+        <p v-if="next === 'checkout'" class="body-copy mt-4">Log in to finish your booking. Your cart is saved.</p>
+        <p v-else class="body-copy mt-4">Log in to book lessons and see your orders.</p>
       </div>
 
       <form class="card mt-8 p-6 sm:p-8" @submit.prevent="login" novalidate>
@@ -167,7 +171,7 @@
         </button>
 
         <p class="mt-5 text-sm text-center body-copy">
-          New here? <a href="signup.html" class="font-semibold underline underline-offset-4">Create an account</a>
+          New here? <a :href="'signup.html' + (next ? '?next=' + next : '')" class="font-semibold underline underline-offset-4">Create an account</a>
         </p>
       </form>
     </div>
@@ -198,18 +202,29 @@
 
 <!-- Vue 3 (global build) then the page logic -->
 <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="js/config.js"></script>
 <script>
   // ===================================================================
   // Login page Vue app (Vue 3, Options API).
   //   login() → POST /auth/login
-  //     200 → saveSession(token, user) → admin.html (admins) or lessons.html
+  //     200 → saveSession(token, user) → the ?next= page, or admin.html (admins) / lessons.html
   //     403 with needsVerification → verify.html?email=...
   //     401 → "Incorrect email or password"
   // ===================================================================
 
-  // Where the Express API lives. Swap the two lines to test with my local server.
-  const BASE_URL = "https://M01115149-after-school.onrender.com";
-  // const BASE_URL = "http://localhost:3000";   // local testing
+  // BASE_URL (the address of the Express API) is set once for the whole site in js/config.js,
+  // which is loaded above this script.
+
+  // ?next= — where to go after logging in. The cart's "Log in to check out" button opens
+  // login.html?next=checkout, and account.html sends logged-out visitors to ?next=account.
+  // It's passed along login → sign up → verify → login, so the user ends up where they started.
+  // Only these two words are accepted: a link like ?next=https://evil.site can't send
+  // the user to another website (that trick is called an "open redirect").
+  const nextInLink = new URLSearchParams(window.location.search).get('next');
+  const NEXT = (nextInLink === 'checkout' || nextInLink === 'account') ? nextInLink : '';
+
+  // The page each "next" value goes to
+  const NEXT_PAGES = { checkout: 'lessons.html?view=cart', account: 'account.html' };   // the cart page holds the checkout
 
   const { createApp } = Vue;
 
@@ -235,6 +250,9 @@
 
         // The logged-in user from localStorage ({ _id, firstName, lastName, email, role }), or null
         user: this.loadUser(),
+
+        // Where to go after logging in ('' = the usual page), see NEXT above
+        next: NEXT,
 
         // Pre-filled from login.html?email=... (the link on the "Email verified" page)
         email: new URLSearchParams(window.location.search).get('email') || '',
@@ -275,13 +293,18 @@
           if (response.ok) {
             // Keep the token + user in localStorage, then go to the right page
             this.saveSession(result.token, result.user);
-            window.location.href = result.user.role === 'admin' ? 'admin.html' : 'lessons.html';
+            // Back to where they came from (e.g. the checkout), otherwise admin / lessons
+            if (this.next) {
+              window.location.href = NEXT_PAGES[this.next];
+            } else {
+              window.location.href = result.user.role === 'admin' ? 'admin.html' : 'lessons.html';
+            }
             return;
           }
 
           if (result.needsVerification) {
             // Right password, but the email isn't confirmed yet. The server has emailed a code.
-            window.location.href = 'verify.html?email=' + encodeURIComponent(result.email);
+            window.location.href = 'verify.html?email=' + encodeURIComponent(result.email) + (this.next ? '&next=' + this.next : '');
             return;
           }
 

@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
+  <title>My account — Classbar</title>
+
+  <!-- Light/dark mode: this tiny script MUST run here in <head>, before the page is drawn.
+       Vue only starts at the bottom of <body>, after the browser has already painted the page
+       once. If we waited for Vue, a dark-mode user would see a white flash first.
+       It reads the saved choice (or the device's setting) and adds the "dark" class to <html>.
+       After that, toggleTheme() in the page's Vue app takes over. -->
+  <script>
+    let savedTheme = null;
+    try { savedTheme = localStorage.getItem('classbar-theme'); } catch (e) { /* storage blocked */ }
+    const startDark = savedTheme ? savedTheme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.classList.toggle('dark', startDark);
+  </script>
+
+  <!-- Inter + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+  <!-- Tailwind Play CDN + palette override (replaces the default colours) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        colors: {
+          transparent: 'transparent', current: 'currentColor',
+          white: '#FFFFFF', black: '#111111',
+          paper: '#F7F7F4', line: '#E4E4E0',
+          ink:    { DEFAULT: '#111111', soft: '#3F3F46', muted: '#71717A' },
+          yellow: { DEFAULT: '#F9D74A', light: '#FDF0B8', dark: '#CA9A04' },
+          red:    { DEFAULT: '#EF5350', light: '#FDE2E1', dark: '#B91C1C' },
+          green:  { DEFAULT: '#4ADE80', light: '#DCFCE7', dark: '#16A34A', deep: '#166534' },
+          gray:   { 100: '#F4F4F2', 200: '#E4E4E0', 300: '#D4D4D0', 400: '#A1A1AA',
+                    500: '#71717A', 600: '#52525B', 700: '#3F3F46', 800: '#27272A' },
+          night:  { DEFAULT: '#161616', card: '#222222', raised: '#2A2A2A',
+                    line: '#2E2E2E', text: '#F5F5F5', muted: '#A1A1AA' }
+        },
+        fontFamily: { sans: ['Inter', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] }
+      }
+    }
+  </script>
+
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="font-sans">
+
+<!-- Vue mounts here. The app's code is in the <script> at the bottom of this page. -->
+<div id="app" v-cloak>
+
+  <!-- ===================== NAVBAR ===================== -->
+  <header class="sticky top-0 z-50 bg-paper/90 dark:bg-night/90 backdrop-blur border-b border-line dark:border-night-line"
+          @keydown.esc="menuOpen = false">
+    <div class="tri-stripe"></div>
+    <nav class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3" aria-label="Main">
+      <a href="index.html" class="flex items-center gap-2.5 shrink-0" aria-label="Classbar home">
+        <span class="logo-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="flex flex-col leading-none">
+          <span class="text-xl font-extrabold tracking-tight">{{ sitename }}</span>
+          <span class="logo-sub mt-0.5 whitespace-nowrap">AFTER SCHOOL</span>
+        </span>
+      </a>
+
+      <div class="flex items-center gap-2 md:gap-4 lg:gap-6 text-sm font-medium text-ink-soft dark:text-night-muted">
+        <!-- Page links (tablet and desktop). The current page is bold with aria-current="page". -->
+        <a href="index.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Home</a>
+        <a href="lessons.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Lessons</a>
+        <a href="about.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">About</a>
+        <!-- Account links (tablet and desktop). user comes from localStorage in data():
+             logged out → "Log in" + a green "Sign up" pill;
+             logged in  → "Hi, name" (links to account.html), "Admin" (admins only) and "Log out". -->
+        <template v-if="user">
+          <!-- "Hi, name" opens the account page (profile, orders, log out) -->
+          <a href="account.html" class="hidden md:inline text-ink dark:text-night-text font-semibold hover:underline underline-offset-4" title="My account">Hi, {{ user.firstName }}</a>
+          <a v-if="user.role === 'admin'" href="admin.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Admin</a>
+          <button type="button" class="hidden md:inline hover:text-ink dark:hover:text-night-text" @click="logout">Log out</button>
+        </template>
+        <template v-else>
+          <a href="login.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Log in</a>
+          <a href="signup.html" class="btn btn-primary btn-sm hidden md:inline-flex">Sign up</a>
+        </template>
+        <!-- @click calls the toggleTheme() method; v-if / v-else swap the icon -->
+        <button type="button" class="icon-btn" @click="toggleTheme"
+                :aria-label="isDark ? 'Switch to light mode' : 'Switch to dark mode'">
+          <i v-if="isDark" class="fa-solid fa-sun"></i>
+          <i v-else class="fa-solid fa-moon"></i>
+        </button>
+        <a href="lessons.html" class="btn btn-primary btn-sm hidden lg:inline-flex">
+          Browse lessons <i class="fa-solid fa-arrow-right text-xs"></i>
+        </a>
+        <!-- Mobile menu button (phones only): flips data().menuOpen -->
+        <button type="button" class="icon-btn md:hidden" @click="menuOpen = !menuOpen"
+                :aria-expanded="menuOpen" aria-controls="mobile-menu"
+                :aria-label="menuOpen ? 'Close menu' : 'Open menu'">
+          <i v-if="menuOpen" class="fa-solid fa-xmark"></i>
+          <i v-else class="fa-solid fa-bars"></i>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Mobile menu panel. v-show because it is opened and closed often. -->
+    <div id="mobile-menu" v-show="menuOpen" class="md:hidden border-t border-line dark:border-night-line">
+      <nav class="px-4 py-3 flex flex-col gap-1 text-base font-semibold" aria-label="Mobile">
+        <a href="index.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Home</a>
+        <a href="lessons.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Lessons</a>
+        <a href="about.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">About</a>
+        <!-- Account links in the phone menu (same rules as the desktop navbar) -->
+        <div class="my-1 border-t border-line dark:border-night-line"></div>
+        <template v-if="user">
+          <p class="px-3 pt-2 pb-1 text-sm font-medium text-ink-muted dark:text-night-muted">Hi, {{ user.firstName }}</p>
+          <a href="account.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">My account</a>
+          <a v-if="user.role === 'admin'" href="admin.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Admin</a>
+          <button type="button" @click="logout" class="text-left px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Log out</button>
+        </template>
+        <template v-else>
+          <a href="login.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Log in</a>
+          <a href="signup.html" class="btn btn-primary mt-1">Sign up</a>
+        </template>
+        <a href="lessons.html" class="btn btn-primary mt-2">Browse lessons <i class="fa-solid fa-arrow-right text-xs"></i></a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-12 md:py-16 min-h-[60vh]">
+    <span class="eyebrow dark:hidden"><i class="fa-solid fa-user text-yellow-dark"></i> Your account</span>
+    <p class="code-label hidden dark:block">// my account</p>
+    <h1 class="headline text-4xl sm:text-5xl mt-6">My <span class="highlight">account</span></h1>
+
+    <div class="mt-10 grid grid-cols-1 lg:grid-cols-[20rem_1fr] gap-8 items-start">
+
+      <!-- ===== Left: profile details + log out ===== -->
+      <!-- user is the saved user from localStorage; fetchProfile() refreshes it from GET /auth/me -->
+      <aside v-if="user" class="card p-6 sm:p-8">
+        <!-- The initials, e.g. "ST" for Sam Taylor -->
+        <div class="w-16 h-16 rounded-full bg-yellow-light text-ink dark:bg-night-raised dark:text-night-text flex items-center justify-center text-xl font-extrabold"
+             aria-hidden="true">
+          {{ user.firstName.charAt(0) }}{{ user.lastName.charAt(0) }}
+        </div>
+        <h2 class="section-title text-2xl mt-5">{{ user.firstName }} {{ user.lastName }}</h2>
+
+        <dl class="mt-5 space-y-4 text-sm">
+          <div>
+            <dt class="font-semibold text-ink-muted dark:text-night-muted">Email</dt>
+            <dd class="mt-1 break-all">{{ user.email }}</dd>
+          </div>
+          <div>
+            <dt class="font-semibold text-ink-muted dark:text-night-muted">Account type</dt>
+            <dd class="mt-1">{{ user.role === 'admin' ? 'Admin' : 'Customer' }}</dd>
+          </div>
+          <div>
+            <dt class="font-semibold text-ink-muted dark:text-night-muted">Orders</dt>
+            <dd class="mt-1">{{ orders.length }}</dd>
+          </div>
+        </dl>
+
+        <a v-if="user.role === 'admin'" href="admin.html" class="btn btn-secondary w-full mt-7">
+          <i class="fa-solid fa-gauge"></i> Admin area
+        </a>
+        <!-- logout() is the same as the navbar's "Log out" -->
+        <button type="button" class="btn btn-primary w-full mt-3" @click="logout">
+          <i class="fa-solid fa-right-from-bracket"></i> Log out
+        </button>
+      </aside>
+
+      <!-- ===== Right: the user's orders (GET /orders/mine) ===== -->
+      <section aria-labelledby="orders-heading">
+        <h2 id="orders-heading" class="section-title text-2xl">My orders</h2>
+
+        <!-- v-if / v-else-if / v-else: loading, error, no orders, or the list -->
+        <p v-if="loading" class="mt-6 body-copy">
+          <i class="fa-solid fa-spinner fa-spin"></i> Loading your orders…
+        </p>
+
+        <p v-else-if="errorMessage" class="mt-6 text-sm text-red-dark dark:text-red" role="alert">{{ errorMessage }}</p>
+
+        <div v-else-if="orders.length === 0" class="card mt-6 p-8 text-center">
+          <p class="body-copy">You haven't booked any lessons yet.</p>
+          <a href="lessons.html" class="btn btn-primary mt-6">Browse lessons <i class="fa-solid fa-arrow-right text-xs"></i></a>
+        </div>
+
+        <!-- One card per order, newest first (the server sorts them) -->
+        <ul v-else class="mt-6 space-y-5">
+          <li v-for="order in orders" :key="order._id" class="card p-6">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p class="font-bold">{{ formatDate(order.createdAt) }}</p>
+                <p class="mt-1 text-xs font-mono text-ink-muted dark:text-night-muted break-all">Order {{ order._id }}</p>
+              </div>
+              <!-- Green "Paid" or red "Unpaid" (orders made without paying, e.g. from Postman) -->
+              <span class="tag" :class="order.paymentStatus === 'paid' ? 'tag-green' : 'tag-red'">
+                {{ order.paymentStatus === 'paid' ? 'Paid' : 'Unpaid' }}
+              </span>
+            </div>
+
+            <!-- The lessons in this order (saved with the order, so the prices are the ones paid) -->
+            <ul class="mt-5 divide-y divide-line dark:divide-night-line text-sm">
+              <li v-for="item in order.items" :key="item.lessonId" class="py-2.5 flex justify-between gap-4">
+                <span>
+                  <span class="font-semibold">{{ item.topic }}</span>
+                  <span class="text-ink-muted dark:text-night-muted"> · {{ item.location }} · {{ item.spaces }} {{ item.spaces === 1 ? 'space' : 'spaces' }}</span>
+                </span>
+                <span class="shrink-0">{{ formatPrice(item.lineTotal) }}</span>
+              </li>
+            </ul>
+
+            <div class="mt-4 pt-4 border-t border-line dark:border-night-line flex flex-wrap items-center justify-between gap-3">
+              <p class="font-bold">Total {{ formatPrice(order.totalGBP) }}</p>
+              <!-- Same receipt link as the confirmation screen: GET /orders/:id/receipt?key=… -->
+              <a v-if="order.receiptKey && order.items.length" :href="receiptUrl(order)"
+                 class="btn btn-secondary btn-sm" target="_blank" rel="noopener">
+                <i class="fa-solid fa-file-pdf text-red"></i> Download receipt
+              </a>
+            </div>
+          </li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <!-- ===================== FOOTER ===================== -->
+  <footer class="bg-white/60 dark:bg-night-card">
+    <div class="tri-stripe"></div>
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+      <a href="index.html" class="flex items-center gap-2.5">
+        <span class="logo-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="flex flex-col leading-none">
+          <span class="text-lg font-extrabold tracking-tight">{{ sitename }}</span>
+          <span class="logo-sub mt-0.5 whitespace-nowrap">AFTER SCHOOL</span>
+        </span>
+      </a>
+      <nav class="flex gap-6 text-sm font-medium text-ink-soft dark:text-night-muted" aria-label="Footer">
+        <a href="index.html" class="hover:text-ink dark:hover:text-night-text">Home</a>
+        <a href="lessons.html" class="hover:text-ink dark:hover:text-night-text">Lessons</a>
+        <a href="about.html" class="hover:text-ink dark:hover:text-night-text">About</a>
+      </nav>
+      <!-- year comes from data() in each page's Vue app -->
+      <p class="text-sm text-ink-muted dark:text-night-muted">© {{ year }} Classbar</p>
+    </div>
+  </footer>
+
+</div>
+
+<!-- Vue 3 (global build) then the page logic -->
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="js/config.js"></script>
+<script>
+  // ===================================================================
+  // My account page Vue app (Vue 3, Options API).
+  //   created() → not logged in? → login.html?next=account (comes back here after logging in)
+  //             → fetchProfile() GET /auth/me      (the user's details, checks the login)
+  //             → fetchOrders()  GET /orders/mine  (the user's own orders, newest first)
+  //   logout()  → POST /auth/logout, then the home page
+  // ===================================================================
+
+  // BASE_URL (the address of the Express API) is set once for the whole site in js/config.js,
+  // which is loaded above this script.
+
+  const { createApp } = Vue;
+
+  // localStorage keys (the same on every page)
+  const THEME_KEY = 'classbar-theme';
+  const TOKEN_KEY = 'classbar-token';
+  const USER_KEY = 'classbar-user';
+
+  createApp({
+    data() {
+      return {
+        // Shown in the navbar logo: {{ sitename }}
+        sitename: "Classbar",
+
+        // Current theme (the small script in <head> has already set the "dark" class)
+        isDark: document.documentElement.classList.contains('dark'),
+
+        // Mobile menu (phones only): open/closed, toggled by the menu button in the navbar
+        menuOpen: false,
+
+        // Shown in the footer: © {{ year }} Classbar
+        year: new Date().getFullYear(),
+
+        // The logged-in user from localStorage ({ _id, firstName, lastName, email, role }), or null
+        user: this.loadUser(),
+
+        orders: [],          // from GET /orders/mine
+        loading: true,       // true until the orders have loaded
+        errorMessage: ''
+      };
+    },
+
+    // created() runs as soon as the app starts: that's where the data is loaded
+    created() {
+      this.followSystemTheme();
+
+      // This page is only for logged-in users. A guest goes to the login page, and
+      // ?next=account brings them back here once they've logged in.
+      if (!this.user) {
+        window.location.href = 'login.html?next=account';
+        return;
+      }
+      this.fetchProfile();
+      this.fetchOrders();
+    },
+
+    methods: {
+      // GET /auth/me — the up-to-date details for the profile card.
+      // It also checks the login is still valid: 401 → log in again.
+      async fetchProfile() {
+        try {
+          let response = await this.authFetch(BASE_URL + "/auth/me");
+          if (response.status === 401) {
+            window.location.href = 'login.html?next=account';   // authFetch already cleared it
+            return;
+          }
+          const result = await response.json();
+          if (response.ok) {
+            this.user = result.user;
+            // Keep localStorage in step, so the other pages show the same details
+            try { localStorage.setItem(USER_KEY, JSON.stringify(result.user)); } catch (e) { /* ignore */ }
+          }
+        } catch (error) {
+          // Server unreachable: keep showing the saved details; fetchOrders shows the error
+        }
+      },
+
+      // GET /orders/mine — this user's orders. The server decides whose orders they
+      // are from the login token, so nobody can ask for someone else's.
+      async fetchOrders() {
+        this.loading = true;
+        this.errorMessage = '';
+        try {
+          let response = await this.authFetch(BASE_URL + "/orders/mine");
+          if (response.status === 401) {
+            window.location.href = 'login.html?next=account';
+            return;
+          }
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error);
+          this.orders = result;
+        } catch (error) {
+          this.errorMessage = 'We couldn\'t load your orders. Please try again in a moment.';
+        }
+        this.loading = false;
+      },
+
+      // The PDF link for one order: BASE_URL + "/orders/665f…/receipt?key=9c1d…"
+      receiptUrl(order) {
+        return BASE_URL + "/orders/" + order._id + "/receipt?key=" + order.receiptKey;
+      },
+
+      // 12 → "£12.00"
+      formatPrice(amount) {
+        return '£' + Number(amount || 0).toFixed(2);
+      },
+
+      // "2026-11-27T10:15:00.000Z" → "27 November 2026"
+      formatDate(text) {
+        return new Date(text).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+      },
+
+      // ----------------------------------------------------------------
+      // Login session (the same small block is on every page)
+      // ----------------------------------------------------------------
+      // HOW THE TOKEN WORKS
+      // 1. login.html sends the email + password to POST /auth/login.
+      // 2. The server replies with a long random token and the user's details.
+      //    saveSession() keeps both in localStorage, so every page can read them.
+      // 3. Requests that need a login go through authFetch(), which adds the header
+      //      Authorization: Bearer <token>
+      //    The server looks the token up in its "sessions" collection to see who we are.
+      // 4. If the server answers 401 (token expired, or logged out somewhere else),
+      //    authFetch() clears the saved session, so the page shows "Log in" again.
+      //
+      // WHY localStorage — AND ITS RISK (XSS)
+      // localStorage is simple and survives page changes and refreshes. The downside:
+      // any JavaScript running on the page can read it, so if an attacker ever managed
+      // to inject a script into the site (an "XSS" attack) it could steal the token.
+      // The safer option is an httpOnly cookie, which JavaScript can't read at all, but
+      // that needs extra cookie + CORS setup between GitHub Pages and Render. For this
+      // coursework I use localStorage and keep the risk low: Vue's {{ }} always escapes
+      // text (so typed input can't turn into a script), I never use v-html, the only
+      // scripts loaded are my own plus the Vue/Tailwind CDNs, and sessions expire after 7 days.
+
+      // The saved user ({ _id, firstName, lastName, email, role }), or null if logged out
+      loadUser() {
+        try { return JSON.parse(localStorage.getItem(USER_KEY)); } catch (e) { return null; }
+      },
+
+      getToken() {
+        try { return localStorage.getItem(TOKEN_KEY); } catch (e) { return null; }
+      },
+
+      // Keep the token and the user after logging in
+      saveSession(token, user) {
+        try {
+          localStorage.setItem(TOKEN_KEY, token);
+          localStorage.setItem(USER_KEY, JSON.stringify(user));
+        } catch (e) { /* storage blocked: the login only lasts for this page */ }
+        this.user = user;
+      },
+
+      // Forget the token and the user (logged out, or the token stopped working)
+      clearSession() {
+        try {
+          localStorage.removeItem(TOKEN_KEY);
+          localStorage.removeItem(USER_KEY);
+        } catch (e) { /* ignore */ }
+        this.user = null;
+      },
+
+      // fetch() plus the "Authorization: Bearer <token>" header (when logged in).
+      // Used for every request that needs — or can use — a login.
+      async authFetch(url, options = {}) {
+        const headers = { ...(options.headers || {}) };   // copy, so the caller's object isn't changed
+        const token = this.getToken();
+        if (token) headers.Authorization = 'Bearer ' + token;
+
+        let response = await fetch(url, { ...options, headers });
+        if (response.status === 401) this.clearSession();   // the token isn't valid any more
+        return response;
+      },
+
+      // "Log out" in the navbar: tell the server to delete the session, forget it here, go home
+      async logout() {
+        try {
+          await this.authFetch(BASE_URL + "/auth/logout", { method: "POST" });
+        } catch (e) { /* server unreachable: still log out on this device */ }
+        this.clearSession();
+        window.location.href = 'index.html';
+      },
+
+      // ----------------------------------------------------------------
+      // Light / dark mode
+      // ----------------------------------------------------------------
+
+      // Flip light/dark, update <html>, and remember the choice in localStorage
+      toggleTheme() {
+        this.isDark = !this.isDark;
+        document.documentElement.classList.toggle('dark', this.isDark);
+        try { localStorage.setItem(THEME_KEY, this.isDark ? 'dark' : 'light'); } catch (e) { /* ignore */ }
+      },
+
+      // If the user hasn't picked a theme themselves, follow the device when it changes
+      followSystemTheme() {
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', event => {
+          let saved = null;
+          try { saved = localStorage.getItem(THEME_KEY); } catch (e) { /* ignore */ }
+          if (saved === null) {
+            this.isDark = event.matches;
+            document.documentElement.classList.toggle('dark', this.isDark);
+          }
+        });
+      },
+    }
+  }).mount('#app');
+</script>
+</body>
+</html>

@@ -77,9 +77,10 @@
         <a href="about.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">About</a>
         <!-- Account links (tablet and desktop). user comes from localStorage in data():
              logged out → "Log in" + a green "Sign up" pill;
-             logged in  → "Hi, name", "Admin" (admins only) and "Log out". -->
+             logged in  → "Hi, name" (links to account.html), "Admin" (admins only) and "Log out". -->
         <template v-if="user">
-          <span class="hidden md:inline text-ink dark:text-night-text font-semibold">Hi, {{ user.firstName }}</span>
+          <!-- "Hi, name" opens the account page (profile, orders, log out) -->
+          <a href="account.html" class="hidden md:inline text-ink dark:text-night-text font-semibold hover:underline underline-offset-4" title="My account">Hi, {{ user.firstName }}</a>
           <a v-if="user.role === 'admin'" href="admin.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Admin</a>
           <button type="button" class="hidden md:inline hover:text-ink dark:hover:text-night-text" @click="logout">Log out</button>
         </template>
@@ -93,13 +94,13 @@
           <i v-if="isDark" class="fa-solid fa-sun"></i>
           <i v-else class="fa-solid fa-moon"></i>
         </button>
-        <!-- Cart button: toggles between the lesson list and the cart view.
-             :disabled keeps it greyed out until something is in the cart. -->
+        <!-- Cart button: on the lesson list it opens the cart; on the cart or checkout it goes
+             back to the lessons. :disabled greys it out on the list until something is in the cart. -->
         <button type="button" class="btn btn-primary btn-sm" @click="toggleCart"
-                :disabled="cart.length === 0"
-                :aria-label="showCart ? 'Back to lessons' : 'Cart, ' + cart.length + ' items'">
+                :disabled="page === 'lessons' && cart.length === 0"
+                :aria-label="page !== 'lessons' ? 'Back to lessons' : 'Cart, ' + cart.length + ' items'">
           <!-- v-if / v-else swap the icon and label depending on which view is showing -->
-          <template v-if="showCart">
+          <template v-if="page !== 'lessons'">
             <i class="fa-solid fa-arrow-left"></i>
             <span class="hidden sm:inline">Back to lessons</span>
           </template>
@@ -133,6 +134,7 @@
         <div class="my-1 border-t border-line dark:border-night-line"></div>
         <template v-if="user">
           <p class="px-3 pt-2 pb-1 text-sm font-medium text-ink-muted dark:text-night-muted">Hi, {{ user.firstName }}</p>
+          <a href="account.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">My account</a>
           <a v-if="user.role === 'admin'" href="admin.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Admin</a>
           <button type="button" @click="logout" class="text-left px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Log out</button>
         </template>
@@ -147,9 +149,10 @@
   <main class="max-w-6xl mx-auto px-4 sm:px-6 py-16 md:py-24 min-h-[60vh]">
 
     <!-- ===================== VIEW 1: LESSON LIST =====================
-         v-if / v-else: only ONE of the two views exists at a time, chosen by data().showCart.
+         v-if / v-else: only ONE of the two views exists at a time, chosen by
+         data().page ('lessons' or 'cart').
          <template> groups the whole list view without adding an extra element. -->
-    <template v-if="!showCart">
+    <template v-if="page === 'lessons'">
     <span class="eyebrow dark:hidden"><i class="fa-solid fa-book-open text-yellow-dark"></i> All lessons</span>
     <p class="code-label hidden dark:block">// every class, every location</p>
     <h1 class="headline text-5xl sm:text-6xl mt-6">Browse <span class="highlight">lessons</span></h1>
@@ -185,6 +188,24 @@
                   class="rounded-full border border-line bg-white pl-4 pr-10 py-2.5 text-sm font-semibold cursor-pointer
                          dark:bg-night-raised dark:border-night-line dark:text-night-text">
             <option v-for="option in sortOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+          </select>
+          <i class="fa-solid fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-xs pointer-events-none text-ink-muted dark:text-night-muted"></i>
+        </span>
+      </label>
+
+      <!-- TEACHER PICKER (challenge task): choose a teacher to see only the lessons they teach.
+           v-model writes the teacher's _id into data().teacherId ('' = all teachers); a watcher
+           then calls fetchTeacherLessons(), which asks the server: GET /teachers/:id/lessons. -->
+      <label class="flex items-center gap-3">
+        <span class="text-sm font-semibold text-ink-soft dark:text-night-muted shrink-0">Teacher</span>
+        <span class="relative">
+          <select v-model="teacherId"
+                  class="rounded-full border border-line bg-white pl-4 pr-10 py-2.5 text-sm font-semibold cursor-pointer
+                         dark:bg-night-raised dark:border-night-line dark:text-night-text">
+            <option value="">All teachers</option>
+            <option v-for="teacher in teachers" :key="teacher._id" :value="teacher._id">
+              {{ teacher.firstName }} {{ teacher.lastName }}
+            </option>
           </select>
           <i class="fa-solid fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-xs pointer-events-none text-ink-muted dark:text-night-muted"></i>
         </span>
@@ -236,7 +257,7 @@
     <!-- ===================== EMPTY SEARCH RESULT ===================== -->
     <div v-else-if="sortedLessons.length === 0" class="card mt-6 p-10 text-center">
       <div class="problem-circle w-16 h-16 mx-auto text-3xl">?</div>
-      <h2 class="section-title text-2xl mt-5">No lessons match “{{ searchText.trim() }}”</h2>
+      <h2 class="section-title text-2xl mt-5">No lessons match “{{ searchText.trim() }}”<template v-if="teacherId"> for this teacher</template></h2>
       <p class="body-copy mt-2">Try a subject like “maths”, a place like “Hendon”, or a price like “90”.</p>
       <button type="button" class="btn btn-primary btn-sm mt-6" @click="clearSearch">
         <i class="fa-solid fa-xmark"></i> Clear search
@@ -271,6 +292,10 @@
         <p class="mt-1 text-sm text-ink-muted dark:text-night-muted flex items-center gap-1.5">
           <i class="fa-solid fa-location-dot text-red"></i> {{ lesson.location }}
         </p>
+        <!-- Who teaches it (from GET /teachers); v-if hides the line if no teacher is linked -->
+        <p v-if="teacherName(lesson._id)" class="mt-1 text-sm text-ink-muted dark:text-night-muted flex items-center gap-1.5">
+          <i class="fa-solid fa-chalkboard-user"></i> {{ teacherName(lesson._id) }}
+        </p>
 
         <!-- Spaces: label plus 5 dots, one filled dot per space left.
              Both read lesson.space, so they update the moment addToCart() lowers it. -->
@@ -288,10 +313,9 @@
                so the button stays visible but can't be clicked. -->
           <button type="button" class="btn btn-primary btn-sm flex-1"
                   @click="addToCart(lesson)" :disabled="!canAddToCart(lesson)">
-            <!-- Label: "Added ✓" for ~1s after a click, "Fully booked" at 0, otherwise "Add to cart" -->
-            <template v-if="lastAddedId === lesson._id">Added ✓</template>
-            <template v-else-if="lesson.space === 0"><i class="fa-solid fa-ban"></i> Fully booked</template>
-            <template v-else><i class="fa-solid fa-cart-plus"></i> Add to cart</template>
+            <!-- The label is ALWAYS "Add to cart" (at 0 the button is just disabled, as the brief
+                 asks). Only the icon changes: a tick for ~1s after a click, as feedback. -->
+            <i class="fa-solid" :class="lastAddedId === lesson._id ? 'fa-check' : 'fa-cart-plus'"></i> Add to cart
           </button>
           <a :href="'lesson.html?id=' + lesson._id" class="btn btn-secondary btn-sm" :aria-label="'Details for ' + lesson.topic">
             Details
@@ -301,137 +325,275 @@
     </div>
     </template>
 
-    <!-- ===================== VIEW 2: CART ===================== -->
+    <!-- ===================== VIEW 2: SHOPPING CART + CHECKOUT =====================
+         The lessons in the cart on the left; the total and the checkout form (name, phone,
+         optional email, "Checkout" button) on the right; "You might also like" underneath.
+         The checkout is PART OF THE CART PAGE, not the lessons page, as the brief asks. -->
     <section v-else>
-      <p class="code-label">// your cart</p>
-      <h1 class="headline text-5xl sm:text-6xl mt-4">Your <span class="highlight">cart.</span></h1>
-      <p class="body-copy text-lg mt-5 max-w-xl">
-        Each line is one lesson. Remove a space and it goes straight back to the class.
-      </p>
+      <h1 class="headline text-5xl sm:text-6xl">Shopping <span class="highlight">cart</span></h1>
 
-      <!-- One row per lesson in the cart. cartItems is computed: it groups the ids in
-           cart (e.g. [1, 1, 4]) into { lesson, quantity, lineTotal } objects. -->
-      <ul class="mt-10 space-y-3">
-        <li v-for="item in cartItems" :key="item.lesson._id"
-            class="card p-4 sm:p-5 flex flex-wrap sm:flex-nowrap items-center gap-4">
-          <span class="w-12 h-12 rounded-xl flex items-center justify-center text-lg shrink-0"
-                :class="tileClass(item.lesson._id)">
-            <i :class="item.lesson.icon"></i>
-          </span>
+      <!-- Two columns on large screens (lessons | checkout). On phones they stack.
+           grid-cols-1 = one column that may shrink to the screen width on phones. -->
+      <div class="mt-10 grid grid-cols-1 lg:grid-cols-[1fr_24rem] gap-10 items-start">
 
-          <div class="flex-1 min-w-[8rem]">
-            <a :href="'lesson.html?id=' + item.lesson._id"
-               class="font-extrabold tracking-tight text-lg dark:uppercase hover:underline underline-offset-4">{{ item.lesson.topic }}</a>
-            <p class="text-sm text-ink-muted dark:text-night-muted flex items-center gap-1.5">
-              <i class="fa-solid fa-location-dot text-red"></i> {{ item.lesson.location }}
-            </p>
-          </div>
-
-          <!-- Unit price × quantity = line total -->
-          <div class="text-sm text-ink-muted dark:text-night-muted whitespace-nowrap">
-            {{ formatPrice(item.lesson.price) }} <span class="mono">×</span>
-            <span class="font-bold text-ink dark:text-night-text">{{ item.quantity }}</span>
-          </div>
-          <p class="w-24 text-right text-lg font-extrabold tracking-tight">{{ formatPrice(item.lineTotal) }}</p>
-
-          <!-- @click removes ONE space of this lesson (not the whole line) -->
-          <button type="button" class="btn btn-secondary btn-sm" @click="removeFromCart(item.lesson._id)"
-                  :aria-label="'Remove one ' + item.lesson.topic + ' space'">
-            <i class="fa-regular fa-trash-can text-red"></i> Remove
-          </button>
-        </li>
-      </ul>
-
-      <!-- Total: cartTotal is computed from the line totals -->
-      <div class="card card-featured mt-5 p-5 sm:p-6 flex items-center justify-between gap-4">
+        <!-- ----- Left: the lessons in the cart ----- -->
         <div>
-          <p class="font-bold">Total</p>
-          <p class="text-sm text-ink-muted dark:text-night-muted">
+          <!-- e.g. "2 lessons in cart" (cartItems has one row per lesson) -->
+          <h2 class="font-bold text-lg pb-3 border-b border-line dark:border-night-line">
+            {{ cartItems.length }} {{ cartItems.length === 1 ? 'lesson' : 'lessons' }} in cart
+          </h2>
+
+          <!-- One row per lesson. cartItems is computed: it groups the ids in
+               cart (e.g. [maths, maths, art]) into { lesson, quantity, lineTotal } objects. -->
+          <ul>
+            <li v-for="item in cartItems" :key="item.lesson._id"
+                class="py-6 flex gap-4 border-b border-line dark:border-night-line">
+              <!-- Big coloured tile with the lesson's icon (in place of a course picture) -->
+              <a :href="'lesson.html?id=' + item.lesson._id"
+                 class="w-24 h-20 sm:w-32 sm:h-24 rounded-xl flex items-center justify-center text-3xl shrink-0"
+                 :class="tileClass(item.lesson._id)" :aria-label="'Details for ' + item.lesson.topic">
+                <i :class="item.lesson.icon"></i>
+              </a>
+
+              <div class="flex-1 flex flex-col sm:flex-row sm:justify-between gap-3">
+                <!-- Lesson information -->
+                <div>
+                  <a :href="'lesson.html?id=' + item.lesson._id"
+                     class="font-extrabold tracking-tight text-lg dark:uppercase hover:underline underline-offset-4">{{ item.lesson.topic }}</a>
+                  <p class="text-sm text-ink-muted dark:text-night-muted flex items-center gap-1.5">
+                    <i class="fa-solid fa-location-dot text-red"></i> {{ item.lesson.location }}
+                  </p>
+                  <!-- Small tags, only shown when they apply (v-if) -->
+                  <div class="mt-2 flex flex-wrap gap-2">
+                    <span v-if="item.lesson._id === featuredId" class="tag tag-green text-xs">Best price</span>
+                    <span v-if="item.lesson.space <= 1" class="tag tag-yellow text-xs">{{ spacesLabel(item.lesson.space) }}</span>
+                  </div>
+                  <p class="mt-2 text-sm text-ink-muted dark:text-night-muted">
+                    Weekly class <span aria-hidden="true">•</span>
+                    {{ item.quantity }} {{ item.quantity === 1 ? 'space' : 'spaces' }} booked
+                  </p>
+                </div>
+
+                <!-- Actions + price, side by side -->
+                <div class="flex items-start gap-6 sm:gap-8">
+                  <div class="flex flex-col items-start sm:items-end gap-2 text-sm font-semibold">
+                    <!-- Quantity counter:  [ − ]  2  [ + ]
+                         − takes ONE space off (the same removeFromCart() as before; at 1 it empties the line)
+                         + adds one more space; :disabled when the class has no spaces left -->
+                    <div class="inline-flex items-center rounded-full border border-line dark:border-night-line">
+                      <button type="button" class="w-9 h-9 rounded-full inline-flex items-center justify-center hover:bg-gray-100 dark:hover:bg-night-raised"
+                              @click="removeFromCart(item.lesson._id)"
+                              :aria-label="'Remove one ' + item.lesson.topic + ' space'">
+                        <i class="fa-solid fa-minus text-xs"></i>
+                      </button>
+                      <!-- The number in the middle is item.quantity from the computed cartItems -->
+                      <span class="w-8 text-center font-bold" aria-live="polite">{{ item.quantity }}</span>
+                      <button type="button" class="w-9 h-9 rounded-full inline-flex items-center justify-center hover:bg-gray-100 dark:hover:bg-night-raised disabled:opacity-40 disabled:hover:bg-transparent"
+                              @click="addToCart(item.lesson)" :disabled="!canAddToCart(item.lesson)"
+                              :aria-label="'Add another ' + item.lesson.topic + ' space'">
+                        <i class="fa-solid fa-plus text-xs"></i>
+                      </button>
+                    </div>
+                    <!-- Remove takes the WHOLE lesson out of the cart, whatever the quantity -->
+                    <button type="button" class="text-red-dark dark:text-red hover:underline underline-offset-4"
+                            @click="removeLesson(item.lesson._id)"
+                            :aria-label="'Remove ' + item.lesson.topic + ' from the cart'">Remove</button>
+                  </div>
+                  <!-- Line total, then unit price × quantity -->
+                  <div class="text-right ml-auto sm:ml-0">
+                    <p class="text-lg font-extrabold tracking-tight">{{ formatPrice(item.lineTotal) }}</p>
+                    <p class="text-sm text-ink-muted dark:text-night-muted whitespace-nowrap">
+                      {{ formatPrice(item.lesson.price) }} <span class="mono">×</span> {{ item.quantity }}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </li>
+          </ul>
+
+          <button type="button" class="btn btn-secondary btn-sm mt-6" @click="toggleCart">
+            <i class="fa-solid fa-arrow-left"></i> Keep browsing
+          </button>
+        </div>
+
+        <!-- ----- Right: the CHECKOUT, part of the shopping cart page (as the brief asks) -----
+             @submit.prevent: pressing Enter or clicking "Checkout" calls checkout(), and .prevent
+             stops the browser reloading the page (what a normal form submit would do).
+             lg:sticky keeps it in view while scrolling a long cart on a big screen. -->
+        <form id="checkout" class="card card-featured p-6 lg:sticky lg:top-24" @submit.prevent="checkout" novalidate>
+          <p class="font-bold text-ink-muted dark:text-night-muted">Total:</p>
+          <!-- cartTotal is computed from the line totals -->
+          <p class="headline text-5xl mt-2 dark:!text-green">{{ formatPrice(cartTotal) }}</p>
+          <p class="mt-2 text-sm text-ink-muted dark:text-night-muted">
             {{ cart.length }} {{ cart.length === 1 ? 'space' : 'spaces' }} across {{ cartItems.length }}
             {{ cartItems.length === 1 ? 'lesson' : 'lessons' }}
           </p>
-        </div>
-        <p class="headline text-4xl dark:!text-green">{{ formatPrice(cartTotal) }}</p>
+
+          <h2 class="section-title text-2xl mt-8 pt-6 border-t border-line dark:border-night-line">Checkout</h2>
+          <!-- No account needed. Logged in → name + email are filled in and the order shows on My account -->
+          <p class="body-copy mt-1 text-sm">
+            No account needed.
+            <template v-if="!user">
+              <a href="login.html?next=checkout" class="font-semibold underline underline-offset-4">Log in</a>
+              to keep this booking in My account.
+            </template>
+          </p>
+
+          <!-- Name, phone, then the optional email -->
+          <div class="mt-5 grid grid-cols-1 gap-2">
+              <!-- Name. v-model.trim keeps data().customerName in sync and strips spaces at both ends -->
+              <div>
+                <label for="customer-name" class="text-sm font-semibold">Name</label>
+                <div class="relative mt-2">
+                  <input id="customer-name" v-model.trim="customerName" type="text" autocomplete="name"
+                         placeholder="e.g. Sam Taylor"
+                         class="w-full rounded-xl border bg-white px-4 py-3 pr-10 placeholder:text-ink-muted
+                                dark:bg-night-raised dark:text-night-text dark:placeholder:text-night-muted"
+                         :class="customerName && !isNameValid ? 'border-red dark:border-red' : 'border-line dark:border-night-line'"
+                         :aria-invalid="customerName !== '' && !isNameValid" aria-describedby="name-hint">
+                  <!-- Green tick only when valid -->
+                  <i v-if="isNameValid" class="fa-solid fa-circle-check absolute right-3.5 top-1/2 -translate-y-1/2 text-green-dark dark:text-green"></i>
+                </div>
+                <!-- Red hint only when something was typed AND it's invalid -->
+                <p id="name-hint" class="mt-1.5 text-xs min-h-[1rem] text-red-dark dark:text-red">
+                  <template v-if="customerName && !isNameValid">Letters and spaces only, please.</template>
+                </p>
+              </div>
+
+              <!-- Phone: ONE field split in two by a thin line:  [ UK +44 ▾ | 07123456789 ✓ ]
+                   The outer <div> draws the border, so the select and the input look like a single box.
+                   focus-within: the whole box lights up green when EITHER part has focus.
+              -->
+              <div>
+                <label for="customer-phone" class="text-sm font-semibold">Phone</label>
+                <div class="relative mt-2 flex items-center rounded-xl border bg-white dark:bg-night-raised
+                            focus-within:border-green-dark focus-within:shadow-[0_0_0_3px_rgba(74,222,128,.35)]"
+                     :class="customerPhone && !isPhoneValid ? 'border-red dark:border-red' : 'border-line dark:border-night-line'">
+                  <!-- Country code. v-model keeps data().countryCode in sync (e.g. '+44').
+                       The options come from data().countryCodes with v-for. -->
+                  <label class="relative shrink-0">
+                    <span class="sr-only">Country code</span>
+                    <select v-model="countryCode" autocomplete="tel-country-code"
+                            class="bg-transparent pl-4 pr-8 py-3 font-semibold cursor-pointer rounded-l-xl focus:shadow-none
+                                   dark:text-night-text dark:bg-night-raised">
+                      <option v-for="country in countryCodes" :key="country.code" :value="country.code">
+                        {{ country.name }} {{ country.code }}
+                      </option>
+                    </select>
+                    <i class="fa-solid fa-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-xs pointer-events-none text-ink-muted dark:text-night-muted"></i>
+                  </label>
+                  <!-- The dividing line between the two parts -->
+                  <span class="w-px h-7 bg-line dark:bg-night-line shrink-0" aria-hidden="true"></span>
+                  <!-- The number itself. v-model keeps data().customerPhone in sync -->
+                  <input id="customer-phone" v-model="customerPhone" type="tel" inputmode="numeric" autocomplete="tel-national"
+                         placeholder="e.g. 07123456789"
+                         class="flex-1 min-w-0 bg-transparent px-4 py-3 pr-10 rounded-r-xl focus:shadow-none placeholder:text-ink-muted
+                                dark:text-night-text dark:placeholder:text-night-muted"
+                         :aria-invalid="customerPhone !== '' && !isPhoneValid" aria-describedby="phone-hint">
+                  <i v-if="isPhoneValid" class="fa-solid fa-circle-check absolute right-3.5 top-1/2 -translate-y-1/2 text-green-dark dark:text-green"></i>
+                </div>
+                <p id="phone-hint" class="mt-1.5 text-xs min-h-[1rem] text-red-dark dark:text-red">
+                  <template v-if="customerPhone && !isPhoneValid">Numbers only, please — no spaces or +. Pick the country code on the left.</template>
+                </p>
+              </div>
+              <!-- Email (OPTIONAL — the brief only asks for name and phone). If given, the receipt is
+                   emailed to it. v-model.trim keeps data().customerEmail in sync -->
+              <div>
+                <label for="customer-email" class="text-sm font-semibold">Email <span class="font-normal text-ink-muted dark:text-night-muted">(optional, for your receipt)</span></label>
+                <div class="relative mt-2">
+                  <input id="customer-email" v-model.trim="customerEmail" type="email" autocomplete="email"
+                         placeholder="e.g. sam@example.com"
+                         class="w-full rounded-xl border bg-white px-4 py-3 pr-10 placeholder:text-ink-muted
+                                dark:bg-night-raised dark:text-night-text dark:placeholder:text-night-muted"
+                         :class="customerEmail && !isEmailValid ? 'border-red dark:border-red' : 'border-line dark:border-night-line'"
+                         :aria-invalid="customerEmail !== '' && !isEmailValid" aria-describedby="email-hint">
+                  <i v-if="customerEmail && isEmailValid" class="fa-solid fa-circle-check absolute right-3.5 top-1/2 -translate-y-1/2 text-green-dark dark:text-green"></i>
+                </div>
+                <p id="email-hint" class="mt-1.5 text-xs min-h-[1rem] text-red-dark dark:text-red">
+                  <template v-if="customerEmail && !isEmailValid">Please enter a valid email, like sam@example.com.</template>
+                </p>
+              </div>
+
+          </div>
+
+          <!-- "Test mode" pill: Paystack is in TEST mode, only test cards work, no real money -->
+          <div class="mt-2 flex items-center justify-between gap-3">
+            <span class="text-sm font-semibold">Pay by card</span>
+            <span class="tag tag-yellow text-xs"><i class="fa-solid fa-flask"></i> Test mode</span>
+          </div>
+
+          <!-- The CHECKOUT button: ALWAYS visible; :disabled until canCheckout
+               (valid name + valid phone, something in the cart, and the optional email valid if typed) -->
+          <button type="submit" class="btn btn-primary w-full mt-3" :disabled="!canCheckout">
+            <!-- isSubmitting is true from the click until the booking is saved (or cancelled) -->
+            <template v-if="isSubmitting"><i class="fa-solid fa-spinner fa-spin"></i> Paying…</template>
+            <template v-else-if="paidReference"><i class="fa-solid fa-rotate-right"></i> Try saving my booking again</template>
+            <template v-else><i class="fa-solid fa-lock"></i> Checkout &amp; Pay {{ formatPrice(cartTotal) }}</template>
+          </button>
+          <!-- The error message, if a step failed (the cart is kept so they can retry) -->
+          <p v-if="orderError" class="mt-3 text-sm text-center text-red-dark dark:text-red" role="alert">{{ orderError }}</p>
+          <p v-else-if="paymentMessage" class="mt-3 text-sm text-center text-ink-soft dark:text-night-muted" role="status">{{ paymentMessage }}</p>
+          <p v-else-if="!isNameValid || !isPhoneValid" class="mt-3 text-xs text-center text-ink-muted dark:text-night-muted">
+            Enter a valid name and phone number to check out.
+          </p>
+          <p v-else class="mt-3 text-xs text-center text-ink-muted dark:text-night-muted">
+            Secure payment by Paystack. Test cards only — no real money is taken.
+          </p>
+        </form>
       </div>
 
-      <!-- ===================== CHECKOUT ===================== -->
-      <!-- @submit.prevent: pressing Enter or clicking Checkout calls submitOrder()
-           and .prevent stops the browser from reloading the page (a normal form submit). -->
-      <form id="checkout" class="card mt-10 p-6 sm:p-8" @submit.prevent="submitOrder" novalidate>
-        <p class="code-label">// checkout</p>
-        <h2 class="section-title text-2xl sm:text-3xl mt-2">Your details</h2>
-        <p class="body-copy mt-2 text-sm">We'll call this number if anything changes. No account needed.</p>
-
-        <div class="mt-6 grid sm:grid-cols-2 gap-5">
-          <!-- Name. v-model.trim keeps data().customerName in sync and strips spaces at both ends -->
-          <div>
-            <label for="customer-name" class="text-sm font-semibold">Name</label>
-            <div class="relative mt-2">
-              <input id="customer-name" v-model.trim="customerName" type="text" autocomplete="name"
-                     placeholder="e.g. Sam Taylor"
-                     class="w-full rounded-xl border bg-white px-4 py-3 pr-10 placeholder:text-ink-muted
-                            dark:bg-night-raised dark:text-night-text dark:placeholder:text-night-muted"
-                     :class="customerName && !isNameValid ? 'border-red dark:border-red' : 'border-line dark:border-night-line'"
-                     :aria-invalid="customerName !== '' && !isNameValid" aria-describedby="name-hint">
-              <!-- Green tick only when valid -->
-              <i v-if="isNameValid" class="fa-solid fa-circle-check absolute right-3.5 top-1/2 -translate-y-1/2 text-green-dark dark:text-green"></i>
+      <!-- ----- You might also like ----- -->
+      <!-- v-if: hidden when every other lesson is already in the cart or full -->
+      <div v-if="suggestedLessons.length" class="mt-16">
+        <h2 class="section-title text-3xl">You might also like</h2>
+        <div class="mt-6 grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+          <!-- suggestedLessons is computed: lessons NOT in the cart that still have a space -->
+          <article v-for="lesson in suggestedLessons" :key="lesson._id" class="card card-hover p-5 flex flex-col">
+            <div class="flex items-start justify-between gap-4">
+              <span class="w-12 h-12 rounded-xl flex items-center justify-center text-lg shrink-0"
+                    :class="tileClass(lesson._id)">
+                <i :class="lesson.icon"></i>
+              </span>
+              <p class="text-xl font-extrabold tracking-tight">£{{ lesson.price }}</p>
             </div>
-            <!-- Red hint only when something was typed AND it's invalid -->
-            <p id="name-hint" class="mt-1.5 text-xs min-h-[1rem] text-red-dark dark:text-red">
-              <template v-if="customerName && !isNameValid">Letters and spaces only, please.</template>
+            <a :href="'lesson.html?id=' + lesson._id"
+               class="mt-4 text-lg font-extrabold tracking-tight dark:uppercase hover:underline underline-offset-4">{{ lesson.topic }}</a>
+            <p class="text-sm text-ink-muted dark:text-night-muted flex items-center gap-1.5">
+              <i class="fa-solid fa-location-dot text-red"></i> {{ lesson.location }}
             </p>
-          </div>
-
-          <!-- Phone. v-model keeps data().customerPhone in sync -->
-          <div>
-            <label for="customer-phone" class="text-sm font-semibold">Phone</label>
-            <div class="relative mt-2">
-              <input id="customer-phone" v-model="customerPhone" type="tel" inputmode="numeric" autocomplete="tel"
-                     placeholder="e.g. 07123456789"
-                     class="w-full rounded-xl border bg-white px-4 py-3 pr-10 placeholder:text-ink-muted
-                            dark:bg-night-raised dark:text-night-text dark:placeholder:text-night-muted"
-                     :class="customerPhone && !isPhoneValid ? 'border-red dark:border-red' : 'border-line dark:border-night-line'"
-                     :aria-invalid="customerPhone !== '' && !isPhoneValid" aria-describedby="phone-hint">
-              <i v-if="isPhoneValid" class="fa-solid fa-circle-check absolute right-3.5 top-1/2 -translate-y-1/2 text-green-dark dark:text-green"></i>
-            </div>
-            <p id="phone-hint" class="mt-1.5 text-xs min-h-[1rem] text-red-dark dark:text-red">
-              <template v-if="customerPhone && !isPhoneValid">Numbers only, please — no spaces or +.</template>
-            </p>
-          </div>
+            <p class="mt-1 text-sm text-ink-muted dark:text-night-muted">{{ spacesLabel(lesson.space) }}</p>
+            <!-- Same addToCart() as the main list: the lesson moves up into the cart -->
+            <button type="button" class="btn btn-secondary btn-sm mt-4" @click="addToCart(lesson)">
+              <i class="fa-solid fa-cart-plus"></i> Add to cart
+            </button>
+          </article>
         </div>
-
-        <!-- Always visible; :disabled until canCheckout (valid name + phone + something in the cart) -->
-        <button type="submit" class="btn btn-primary w-full mt-4" :disabled="!canCheckout">
-          <!-- isSubmitting is true while POST /orders and PUT /lessons/:id are running -->
-          <template v-if="isSubmitting"><i class="fa-solid fa-spinner fa-spin"></i> Placing order…</template>
-          <template v-else><i class="fa-solid fa-lock"></i> Checkout · {{ formatPrice(cartTotal) }}</template>
-        </button>
-        <!-- The server's error message, if the order was refused or the API couldn't be reached -->
-        <p v-if="orderError" class="mt-3 text-sm text-center text-red-dark dark:text-red">{{ orderError }}</p>
-        <p v-else-if="!isNameValid || !isPhoneValid" class="mt-3 text-xs text-center text-ink-muted dark:text-night-muted">
-          Enter a valid name and phone number to check out.
-        </p>
-      </form>
-
-      <button type="button" class="btn btn-secondary mt-4" @click="toggleCart">
-        <i class="fa-solid fa-arrow-left"></i> Keep browsing
-      </button>
+      </div>
     </section>
 
     <!-- ===================== ORDER CONFIRMATION (modal) =====================
-         v-if: only exists after submitOrder() has filled in confirmedOrder.
-         It shows a saved summary, because the cart itself is already empty by now. -->
+         v-if: only exists after completeOrder() has filled in confirmedOrder.
+         It shows a saved summary, because the cart and the form are already empty by now. -->
     <div v-if="confirmedOrder" class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60"
          role="dialog" aria-modal="true" aria-labelledby="confirm-title" @keydown.esc="closeConfirmation">
       <div class="card card-featured w-full max-w-md p-6 sm:p-8 max-h-[90vh] overflow-y-auto">
         <div class="w-14 h-14 rounded-full bg-green text-ink flex items-center justify-center text-2xl">
           <i class="fa-solid fa-check"></i>
         </div>
-        <p class="code-label mt-5">// order submitted</p>
+        <p class="code-label mt-5">// booking confirmed</p>
         <h2 id="confirm-title" class="section-title text-3xl mt-2">
-          Order submitted! <span class="highlight">Thanks, {{ confirmedOrder.name }}.</span>
+          Booking confirmed! <span class="highlight">Thanks, {{ confirmedOrder.name }}.</span>
         </h2>
-        <p class="body-copy mt-3 text-sm">We'll call {{ confirmedOrder.phone }} if anything changes.</p>
+        <!-- The order number is the MongoDB _id the server gave the order -->
+        <p class="mt-3 text-sm text-ink-muted dark:text-night-muted">
+          Order number <span class="mono font-bold text-ink dark:text-night-text break-all">{{ confirmedOrder.orderId }}</span>
+        </p>
+        <!-- emailSent comes from the server: only say "emailed" if it really was -->
+        <p class="body-copy mt-2 text-sm">
+          <template v-if="confirmedOrder.emailSent">A receipt has been emailed to {{ confirmedOrder.email }}.</template>
+          <template v-else-if="confirmedOrder.email">We couldn't email your receipt just now — please download it below.</template>
+          <template v-else>You can download your receipt below.</template>
+        </p>
 
         <!-- Summary of what was booked -->
         <ul class="mt-6 divide-y divide-line dark:divide-night-line border-y border-line dark:border-night-line">
@@ -447,9 +609,24 @@
           <span class="font-bold">Total</span>
           <span class="text-2xl font-extrabold tracking-tight dark:text-green">{{ formatPrice(confirmedOrder.total) }}</span>
         </div>
+        <!-- What Paystack actually charged (test mode converts £ to naira) -->
+        <div v-if="confirmedOrder.amountCharged" class="mt-1 flex items-center justify-between text-sm text-ink-muted dark:text-night-muted">
+          <span>Amount charged <span class="tag tag-yellow text-xs ml-1">Test mode</span></span>
+          <span>{{ formatCharge(confirmedOrder.amountCharged) }}</span>
+        </div>
 
-        <!-- ref="confirmButton" lets submitOrder() move keyboard focus here when the modal opens -->
-        <button ref="confirmButton" type="button" class="btn btn-primary w-full mt-7" @click="closeConfirmation">
+        <!-- A normal link to GET /orders/:id/receipt?key=… — the server sends the PDF -->
+        <a :href="confirmedOrder.receiptUrl" class="btn btn-secondary w-full mt-7" target="_blank" rel="noopener">
+          <i class="fa-solid fa-file-pdf text-red"></i> Download receipt (PDF)
+        </a>
+
+        <!-- Logged in: the new order is now on the account page, with the user's other orders -->
+        <a v-if="user" href="account.html" class="btn btn-secondary w-full mt-3">
+          <i class="fa-solid fa-receipt"></i> View my orders
+        </a>
+
+        <!-- ref="confirmButton" lets completeOrder() move keyboard focus here when the panel opens -->
+        <button ref="confirmButton" type="button" class="btn btn-primary w-full mt-3" @click="closeConfirmation">
           <i class="fa-solid fa-arrow-left"></i> Back to lessons
         </button>
       </div>
@@ -480,7 +657,11 @@
 </div>
 
 <!-- Vue 3 (global build) then the page logic -->
+<!-- Paystack's own script: gives us PaystackPop, which opens Paystack's payment pop-up.
+     The card details are typed into Paystack's window, never into our page. -->
+<script src="https://js.paystack.co/v2/inline.js"></script>
 <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="js/config.js"></script>
 <script>
   // ===================================================================
   // Lessons page Vue app (Vue 3, Options API).
@@ -488,12 +669,13 @@
   // created() → fetchLessons(), then methods that use fetch() with async/await.
   //   created()  → fetchLessons()    GET  /lessons        (load the lessons)
   //   typing     → searchLessons()   GET  /search?q=...   (search in MongoDB)
-  //   checkout   → submitOrder()     POST /orders, then PUT /lessons/:id, then reload
+  //   checkout   → checkout()        POST /payments/initialize, then Paystack's pop-up
+  //   paid       → completeOrder()   POST /orders (+ paymentReference), then PUT /lessons/:id, then reload
+  // The page has three views, switched by data().page: lesson list → cart → checkout.
   // ===================================================================
 
-  // Where the Express API lives. Swap the two lines to test with my local server.
-  const BASE_URL = "https://M01115149-after-school.onrender.com";
-  // const BASE_URL = "http://localhost:3000";   // local testing
+  // BASE_URL (the address of the Express API) is set once for the whole site in js/config.js,
+  // which is loaded above this script.
 
   const { createApp } = Vue;
 
@@ -524,7 +706,12 @@
   //                → letters and spaces only, at least one character. "Sam Taylor" ✓  "Sam2" ✗
   // PHONE_PATTERN: [0-9] = any digit from 0 to 9
   //                → digits only, at least one. "07123456789" ✓  "07123 456" ✗  "+44…" ✗
+  //                (the "+44" part is picked from the country code list instead)
+  // EMAIL_PATTERN: [^\s@]+ = one or more characters that are NOT a space or an @
+  //                → something @ something . something.  "sam@example.com" ✓  "sam@" ✗  "sam example.com" ✗
+  //                (a simple check; the only real proof of an email is sending to it)
   const NAME_PATTERN = /^[A-Za-z\s]+$/;
+  const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const PHONE_PATTERN = /^[0-9]+$/;
 
   createApp({
@@ -558,6 +745,11 @@
         // null = no search typed, so every lesson is shown.
         matchingIds: null,
 
+        // Teachers (challenge task), from GET /teachers: [{ _id, firstName, lastName, lessonIDs }]
+        teachers: [],
+        teacherId: '',            // the teacher picked in the "Teacher" dropdown ('' = all)
+        teacherLessonIds: null,   // _ids of that teacher's lessons (null = no teacher picked)
+
         maxSpaces: MAX_SPACES,
 
         // The cart holds lesson _ids, one entry per space booked.
@@ -565,24 +757,53 @@
         // It's loaded from localStorage in created().
         cart: [],
 
-        // true while the order is being sent (stops a double click sending it twice)
+        // true from "Checkout & Pay" until the booking is saved, or the payment is
+        // cancelled or fails (stops a double click starting two payments)
         isSubmitting: false,
 
-        // Error message if the order couldn't be placed ('' = no error)
+        // Error message if a step failed ('' = no error). The cart is kept, so they can retry.
         orderError: '',
+
+        // A gentle note, e.g. "Payment cancelled" ('' = none)
+        paymentMessage: '',
+
+        // A Paystack reference that was PAID but whose booking isn't saved yet (null = none).
+        // If saving fails, pressing the button again retries with it instead of charging again.
+        paidReference: null,
+
+        // What Paystack charges, from POST /payments/initialize, e.g. { amount: 560000, currency: 'NGN' }
+        lastCharge: null,
 
         // _id of the lesson whose button should show "Added ✓" right now (null = none)
         lastAddedId: null,
 
-        // Which view is showing: false = lesson list, true = cart (switched with v-if / v-else).
+        // Which view is showing (switched with v-if / v-else-if / v-else in the HTML):
+        //   'lessons'  = the lesson list
+        //   'cart'     = the shopping cart, with the checkout form on the same page
         // lessons.html?view=cart (the link on the details page) opens straight on the cart.
-        showCart: false,
+        page: 'lessons',
 
         // Checkout form fields, bound with v-model
         customerName: '',
+        customerEmail: '',
         customerPhone: '',
+        countryCode: '+44',   // the select starts on the UK
 
-        // Summary shown in the confirmation modal after checkout (null = modal closed)
+        // Options for the country code <select> (shown as e.g. "UK +44")
+        countryCodes: [
+          { name: 'UK',      code: '+44' },
+          { name: 'Ireland', code: '+353' },
+          { name: 'France',  code: '+33' },
+          { name: 'Spain',   code: '+34' },
+          { name: 'Italy',   code: '+39' },
+          { name: 'Germany', code: '+49' },
+          { name: 'Poland',  code: '+48' },
+          { name: 'India',   code: '+91' },
+          { name: 'Nigeria', code: '+234' },
+          { name: 'USA',     code: '+1' }
+        ],
+
+        // Summary shown in the confirmation panel after paying (null = panel closed)
         confirmedOrder: null,
 
         // Text in the search box (bound with v-model). Empty = show every lesson.
@@ -611,11 +832,18 @@
     // That's where we load the data (same as the workshop: created() { this.fetchData(); }).
     created() {
       this.cart = this.loadCart();
-      // Logged in? Start the checkout name with the user's name (still editable and validated)
+      // Logged in? Start the checkout name and email with the user's (still editable and validated)
       this.customerName = this.fullName();
-      this.showCart = new URLSearchParams(window.location.search).get('view') === 'cart' && this.cart.length > 0;
+      this.customerEmail = this.user ? this.user.email : '';
+      // lessons.html?view=cart (from the details page, or back from logging in)
+      // opens straight on the cart + checkout
+      const view = new URLSearchParams(window.location.search).get('view');
+      if (this.cart.length > 0 && (view === 'cart' || view === 'checkout')) {
+        this.page = 'cart';
+      }
       this.followSystemTheme();
       this.fetchLessons();
+      this.fetchTeachers();
     },
 
     computed: {
@@ -634,8 +862,12 @@
       // We filter our OWN lessons list instead of showing the search result directly, so the
       // cards keep the spaces already taken off for the cart.
       filteredLessons() {
-        if (this.matchingIds === null) return this.lessons;
-        return this.lessons.filter(lesson => this.matchingIds.includes(lesson._id));
+        return this.lessons.filter(lesson =>
+          // the search: null = no search typed, so every lesson passes
+          (this.matchingIds === null || this.matchingIds.includes(lesson._id)) &&
+          // the teacher: null = "All teachers", so every lesson passes
+          (this.teacherLessonIds === null || this.teacherLessonIds.includes(lesson._id))
+        );
       },
 
       // Step 3: a sorted COPY of filteredLessons, used by the v-for.
@@ -664,7 +896,10 @@
       sortSummary() {
         const label = this.sortOptions.find(o => o.value === this.sortBy).label.toLowerCase();
         const order = this.sortOrder === 'asc' ? 'ascending' : 'descending';
-        return `${this.filteredLessons.length} of ${this.lessonCount} lessons · sorted by ${label}, ${order}`;
+        // e.g. " · taught by Sarah Ahmed" when a teacher is picked
+        const teacher = this.teachers.find(t => t._id === this.teacherId);
+        const taughtBy = teacher ? ' · taught by ' + teacher.firstName + ' ' + teacher.lastName : '';
+        return `${this.filteredLessons.length} of ${this.lessonCount} lessons${taughtBy} · sorted by ${label}, ${order}`;
       },
 
       // The cheapest lesson gets the "featured" card (green border in dark mode)
@@ -698,6 +933,15 @@
         return this.cartItems.reduce((sum, item) => sum + item.lineTotal, 0);
       },
 
+      // "You might also like" on the cart view: up to 3 lessons that are NOT in the cart
+      // and still have a space, cheapest first.
+      suggestedLessons() {
+        return this.lessons
+          .filter(lesson => !this.cart.includes(lesson._id) && lesson.space > 0)
+          .sort((a, b) => a.price - b.price)     // filter() made a new array, so sorting it is safe
+          .slice(0, 3);                          // keep the first 3
+      },
+
       // Validation lives in computed properties: each one re-runs only when its field
       // changes, and the template can use the result in several places (tick, hint,
       // red border, button) without re-testing the regex each time.
@@ -710,10 +954,15 @@
         return PHONE_PATTERN.test(this.customerPhone);
       },
 
-      // The Checkout button is enabled only when all of these are true
-      // (and not while an order is already being sent)
+      // The email is OPTIONAL: empty is fine, but if something is typed it must look like an email
+      isEmailValid() {
+        return this.customerEmail === '' || EMAIL_PATTERN.test(this.customerEmail);
+      },
+
+      // The Checkout button is enabled only when all of these are true (and not while an
+      // order is already being sent). As the brief asks: a valid Name AND a valid Phone.
       canCheckout() {
-        return this.isNameValid && this.isPhoneValid && this.cart.length > 0 && !this.isSubmitting;
+        return this.isNameValid && this.isPhoneValid && this.isEmailValid && this.cart.length > 0 && !this.isSubmitting;
       }
     },
 
@@ -732,6 +981,11 @@
       // Search as you type: every change to the search box asks the server again.
       searchText() {
         this.searchLessons();
+      },
+
+      // A different teacher picked in the dropdown: ask the server for their lessons
+      teacherId() {
+        this.fetchTeacherLessons();
       }
     },
 
@@ -838,6 +1092,42 @@
 
       // GET /search?q=... — ask the server which lessons match the search box.
       // The server checks topic, location, price and spaces in MongoDB.
+      // GET /teachers — every teacher, for the dropdown and the name on each card
+      async fetchTeachers() {
+        try {
+          let response = await fetch(BASE_URL + "/teachers");
+          if (response.ok) this.teachers = await response.json();
+        } catch (error) {
+          // Server unreachable: the dropdown just shows "All teachers"
+        }
+      },
+
+      // GET /teachers/:id/lessons — the lessons taught by the teacher picked in the dropdown.
+      // The SERVER follows the teacher's lessonIDs to the lessons collection; we keep their _ids,
+      // and filteredLessons then shows only those (still searchable and sortable).
+      async fetchTeacherLessons() {
+        if (this.teacherId === '') {          // "All teachers"
+          this.teacherLessonIds = null;
+          return;
+        }
+        const picked = this.teacherId;
+        try {
+          let response = await fetch(BASE_URL + "/teachers/" + picked + "/lessons");
+          if (!response.ok) return;
+          const lessons = await response.json();
+          if (picked !== this.teacherId) return;   // the user picked someone else meanwhile
+          this.teacherLessonIds = lessons.map(lesson => lesson._id);
+        } catch (error) {
+          // Server unreachable: keep the last list
+        }
+      },
+
+      // The name of the teacher who teaches this lesson, e.g. "Sarah Ahmed" ('' if none)
+      teacherName(lessonId) {
+        const teacher = this.teachers.find(t => t.lessonIDs.includes(lessonId));
+        return teacher ? teacher.firstName + ' ' + teacher.lastName : '';
+      },
+
       async searchLessons() {
         // Trimmed, and a leading "£" is removed so "£90" finds price 90
         const q = this.searchText.trim().replace(/^£/, '');
@@ -865,38 +1155,121 @@
         }
       },
 
-      // Checkout: POST the order, PUT the new spaces, then reload the lessons.
-      async submitOrder() {
-        // Guard: the button is disabled when this is false, but Enter could still submit
-        if (!this.canCheckout) return;
+      // ----------------------------------------------------------------
+      // Checkout & Pay (Paystack TEST mode)
+      // ----------------------------------------------------------------
+      // THE FULL FLOW
+      // 1. checkout()       POST /payments/initialize with the details and the cart.
+      //                     The SERVER works out the price from MongoDB and asks Paystack to
+      //                     start a payment. We get back an accessCode.
+      // 2. Paystack pop-up  new PaystackPop().resumeTransaction(accessCode) opens Paystack's
+      //                     own payment window. The card is typed into PAYSTACK's page, never
+      //                     into ours. In test mode only Paystack's test cards work.
+      // 3. completeOrder()  When Paystack says onSuccess, we get the payment's reference and
+      //                     POST /orders with the order + paymentReference. The server checks
+      //                     with Paystack that the payment really succeeded, for the right amount.
+      // 4. PUT /lessons/:id for each lesson with its new number of spaces (marked requirement),
+      //                     then reload the lessons and show the confirmation.
+      //
+      // WHY THE SECRET KEY NEVER TOUCHES THE BROWSER
+      // Everything in this page can be read by anyone (View Source / DevTools). Paystack's
+      // SECRET key can create and check payments on my account, so it lives only in the
+      // server's .env. The browser only ever gets the accessCode for ONE payment, which is
+      // useless for anything else. The server also never believes the browser about a
+      // payment — it asks Paystack itself.
 
-        // The order in the exact shape POST /orders expects:
-        //   lessonIDs: each lesson's _id once      e.g. [mathsId, artId]
-        //   spaces:    how many of each, same order e.g. [2, 1]  → 2 × Maths, 1 × Art
-        const order = {
+      // The details + cart in the shape the API expects (used by both requests)
+      //   lessonIDs: each lesson's _id once      e.g. [mathsId, artId]
+      //   spaces:    how many of each, same order e.g. [2, 1]  → 2 × Maths, 1 × Art
+      //   phone stays digits only; the country code (e.g. '+44') is sent next to it
+      orderDetails() {
+        return {
           name: this.customerName,
+          email: this.customerEmail || undefined,   // optional: undefined is left out of the JSON
+          countryCode: this.countryCode,
           phone: this.customerPhone,
           lessonIDs: this.cartItems.map(item => item.lesson._id),
           spaces: this.cartItems.map(item => item.quantity)
         };
+      },
 
-        this.isSubmitting = true;   // disables the button until we're done
+      // Step 1 + 2: start the payment and open Paystack's pop-up
+      async checkout() {
+        // Guard: the button is disabled when this is false, but Enter could still submit
+        if (!this.canCheckout) return;
+
+        this.isSubmitting = true;   // shows "Paying…" and disables the button
         this.orderError = '';
+        this.paymentMessage = '';
+
+        // Already paid, but saving the booking failed last time? Don't charge again —
+        // just try to save the booking with the same payment.
+        if (this.paidReference) {
+          await this.completeOrder(this.paidReference);
+          return;
+        }
 
         try {
-          // 1. POST /orders — save the order (same as addProduct() in the workshop).
-          //    authFetch adds the login token if there is one, so the server can link the
-          //    order to the account. Guests have no token and can still order.
+          // 1. POST /payments/initialize — the server prices the cart and starts the payment
+          let response = await this.authFetch(BASE_URL + "/payments/initialize", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(this.orderDetails())
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || 'The payment could not be started');
+
+          // Remember what Paystack will charge (shown on the confirmation), e.g. 560000 NGN
+          this.lastCharge = { amount: result.amountCharged, currency: result.currency };
+
+          // The Paystack script (loaded in the page) didn't load, e.g. blocked or offline
+          if (typeof PaystackPop === 'undefined') {
+            throw new Error('the Paystack payment window could not be loaded. Please refresh and try again.');
+          }
+
+          // 2. Open Paystack's pop-up for this payment. These functions run later,
+          //    when the customer finishes or closes the pop-up.
+          const popup = new PaystackPop();
+          popup.resumeTransaction(result.accessCode, {
+            // Paid: save the order with the payment's reference
+            onSuccess: (transaction) => this.completeOrder(transaction.reference),
+            // Closed the pop-up without paying: nothing was charged, the cart stays
+            onCancel: () => {
+              this.paymentMessage = 'Payment cancelled — you have not been charged.';
+              this.isSubmitting = false;
+            },
+            // Paystack itself reported a problem
+            onError: (error) => {
+              this.orderError = 'Sorry, the payment could not be completed: ' + (error && error.message ? error.message : 'unknown error');
+              this.isSubmitting = false;
+            }
+          });
+        } catch (error) {
+          this.orderError = 'Sorry, we couldn\'t start the payment: ' + error.message;
+          this.isSubmitting = false;
+        }
+      },
+
+      // Step 3 + 4: save the paid order, update the spaces, show the confirmation
+      async completeOrder(reference) {
+        this.isSubmitting = true;
+        this.paidReference = reference;   // remembered until the booking is saved
+        const order = this.orderDetails();
+
+        try {
+          // 3. POST /orders — save the order with the payment reference
+          //    (same as addProduct() in the workshop). authFetch adds the login token if
+          //    there is one, so the server can link the order to the account.
           let response = await this.authFetch(BASE_URL + "/orders", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(order)
+            body: JSON.stringify({ ...order, paymentReference: reference })
           });
           const result = await response.json();
-          // If the server refused (e.g. 400 validation error), show its message
+          // If the server refused (e.g. the payment didn't check out), show its message
           if (!response.ok) throw new Error(result.error || 'The order was not accepted');
 
-          // 2. PUT /lessons/:id — update the spaces left for each lesson in the order
+          // 4. PUT /lessons/:id — update the spaces left for each lesson in the order
           //    (same as saveProduct() in the workshop). item.lesson.space is already the
           //    new number: it went down by one every time the lesson was added to the cart.
           for (const item of this.cartItems) {
@@ -907,12 +1280,13 @@
             });
           }
 
-          // Save a summary for the confirmation modal. We need a copy because the cart
-          // is emptied straight after this.
+          // Save a summary for the confirmation panel. We need a copy because the cart
+          // and the form are emptied straight after this.
           this.confirmedOrder = {
             orderId: result.orderId,
             name: order.name,
-            phone: order.phone,
+            email: order.email,
+            emailSent: result.emailSent,
             items: this.cartItems.map(item => ({
               id: item.lesson._id,
               topic: item.lesson.topic,
@@ -920,24 +1294,40 @@
               quantity: item.quantity,
               lineTotal: item.lineTotal
             })),
-            total: this.cartTotal
+            total: result.totalGBP,
+            amountCharged: this.lastCharge,
+            // The receipt link needs the order's secret receiptKey from the server
+            receiptUrl: BASE_URL + "/orders/" + result.orderId + "/receipt?key=" + result.receiptKey
           };
 
-          // Empty the cart. showCart stays true, so the confirmation shows on top of the
-          // cart view (this is why the "empty cart → back to list" rule lives in removeFromCart).
+          // Done: forget the payment, empty the cart and the form.
+          // page stays 'cart', so the confirmation shows on top of the cart + checkout view.
+          this.paidReference = null;
           this.cart = [];
+          this.resetForm();
 
-          // 3. Reload the lessons, so every card shows the real spaces from the database
-          //    (like the workshop calling this.fetchData() after every change)
+          // Reload the lessons, so every card shows the real spaces from the database
+          // (like the workshop calling this.fetchData() after every change)
           await this.fetchLessons();
 
-          // $nextTick waits until Vue has drawn the modal, then moves keyboard focus to its button
+          // $nextTick waits until Vue has drawn the panel, then moves keyboard focus to its button
           this.$nextTick(() => this.$refs.confirmButton.focus());
         } catch (error) {
-          this.orderError = 'Sorry, your order could not be placed: ' + error.message;
+          // The money WAS taken, so say so clearly and keep the cart and the reference:
+          // pressing the button again retries saving the booking without paying again.
+          this.orderError = 'Your payment went through (reference ' + reference + '), but we couldn\'t save your booking: '
+            + error.message + ' Please press the button to try again.';
         }
 
         this.isSubmitting = false;
+      },
+
+      // Empty the form (the name and email go back to the logged-in user's, if any)
+      resetForm() {
+        this.customerName = this.fullName();
+        this.customerEmail = this.user ? this.user.email : '';
+        this.customerPhone = '';
+        this.countryCode = '+44';
       },
 
       // ----------------------------------------------------------------
@@ -1052,27 +1442,41 @@
 
         // Leave the cart view once it's empty. This check lives HERE rather than in a
         // watcher on purpose: removing the last item is the only time we want to jump
-        // back. Checkout also empties the cart, but there we want to stay on the cart
-        // view to show a confirmation — a watcher would fire then too.
+        // back. Placing an order also empties the cart, but there we want to stay on the
+        // checkout view to show a confirmation — a watcher would fire then too.
         if (this.cart.length === 0) {
-          this.showCart = false;
+          this.page = 'lessons';
+        }
+      },
+
+      // "Remove" on a cart row: take out EVERY space of that lesson.
+      // It simply calls removeFromCart() once per space, so each space is given back to
+      // the class and the "empty cart → back to the list" rule still applies.
+      removeLesson(lessonId) {
+        const count = this.countInCart(lessonId);
+        for (let i = 0; i < count; i++) {
+          this.removeFromCart(lessonId);
         }
       },
 
       // "Back to lessons" in the confirmation: clear the form and return to the list
       closeConfirmation() {
         this.confirmedOrder = null;
-        this.customerName = this.fullName();
-        this.customerPhone = '';
-        this.showCart = false;
+        this.resetForm();
+        this.page = 'lessons';
         window.scrollTo({ top: 0, behavior: 'smooth' });
       },
 
-      // Switch between the lesson list and the cart (the navbar button)
+      // The navbar button: from the list it opens the cart; from the cart or checkout it
+      // goes back to the list
       toggleCart() {
-        if (!this.showCart && this.cart.length === 0) return;   // nothing to show yet
-        this.showCart = !this.showCart;
-        window.scrollTo({ top: 0, behavior: 'smooth' });       // new view starts at the top
+        if (this.page === 'lessons') {
+          if (this.cart.length === 0) return;   // nothing to show yet
+          this.page = 'cart';
+        } else {
+          this.page = 'lessons';
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });   // new view starts at the top
       },
 
       // The logged-in user's full name, e.g. "Sam Taylor" ('' for a guest)
@@ -1083,6 +1487,12 @@
       // 280 → "£280.00"
       formatPrice(amount) {
         return '£' + amount.toFixed(2);
+      },
+
+      // { amount: 560000, currency: 'NGN' } → "₦560,000.00"
+      formatCharge(charge) {
+        const symbol = charge.currency === 'NGN' ? '₦' : charge.currency + ' ';
+        return symbol + charge.amount.toLocaleString('en-GB', { minimumFractionDigits: 2 });
       }
     }
   }).mount('#app');

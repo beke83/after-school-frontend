@@ -15,18 +15,20 @@ A Vue 3 web app where parents and students browse, search, sort and book after-s
 
 - **Lessons page** with 12 lessons shown as cards: subject, location, price, spaces left (5-dot indicator).
 - **Search as you type** across subject, location, price and spaces.
+- **Teacher filter**: a "Teacher" dropdown shows only the lessons that teacher teaches (`GET /teachers/:id/lessons`). Each card also shows its teacher.
 - **Sorting** by subject, location, price or spaces, ascending or descending.
-- **Add to cart.** Every lesson has 5 spaces. The button turns into "Fully booked" at 0 and a red "Full" tag appears.
-- **Cart view** on the same page: one row per lesson with quantity and line total, "Remove" one space at a time, and a cart total.
-- **Checkout** with name and phone fields, validated with regular expressions (letters only / digits only). The Checkout button stays disabled until both are valid. A confirmation summary is shown after ordering.
+- **Add to cart.** Every lesson has 5 spaces. At 0 the "Add to cart" button stays visible but is disabled, and a red "Full" tag appears.
+- **Shopping cart page** (same file, `page = 'cart'`): one row per lesson with quantity and line total, a − / + quantity counter, "Remove" for the whole lesson, and "You might also like" suggestions.
+- **Checkout, on the cart page**: the total, **Name** and **Phone** (with a country code dropdown in the same box), an optional **Email** for the receipt, and a **"Checkout & Pay £X"** button (Paystack, **test mode**: test cards only, no real money). The button is always visible and is enabled once the name (letters only) and phone (digits only) are valid, checked with regular expressions. No account is needed. Logged-in users get their name and email filled in, and the order appears on My account. After paying, a confirmation shows the order number, total, amount charged and a **Download receipt (PDF)** link; the receipt is also emailed.
+- **My account page** (`account.html`, logged in only): profile details, every order with its lessons, total, Paid/Unpaid status and a receipt download, and a Log out button. "Hi, name" in the navbar links to it.
 - **Lesson details page** (`lesson.html?id=…`) with the syllabus, schedule, tutor, what to bring and related lessons. Lessons can be added to the cart there too.
 - **About page** with the booking steps and an FAQ accordion.
-- **Accounts** (optional: guests can still book):
+- **Accounts** (optional: guests can browse and book):
   - **Sign up** with live validation and a password checklist.
   - **Email verification:** a 6-digit code typed into six boxes (it moves between boxes by itself and accepts a pasted code), with "Resend code" after 60 seconds.
   - **Log in and log out.**
   - **Forgot password** in three steps.
-  - When logged in, the navbar greets you, and your name is filled in at checkout.
+  - When logged in, the navbar greets you (linking to My account), and your name and email are filled in at checkout.
 - **Admin area** (`admin.html`, admins only):
   - a dashboard with stats;
   - lessons: add, edit in the table, delete, and sort by column;
@@ -40,10 +42,12 @@ A Vue 3 web app where parents and students browse, search, sort and book after-s
 > **Data:** the lessons come from the Express API with `fetch()` and `async`/`await`:
 > - `GET /lessons` is called in `created()`;
 > - `GET /search?q=` runs the search as you type;
-> - `POST /orders`, then `PUT /lessons/:id`, then a reload of the lessons at checkout;
-> - `GET /teachers` gives the tutor's name on the details page.
+> - `POST /payments/initialize`, then `POST /orders`, then `PUT /lessons/:id`, then a reload of the lessons at checkout;
+> - `GET /teachers` gives the tutor's name on the details page;
+> - `GET /teachers/:id/lessons` when a teacher is picked;
+> - `GET /auth/me` and `GET /orders/mine` fill the My account page.
 >
-> Each page sets `BASE_URL` at the top of its script.
+> The API address (`BASE_URL`) is set once, in `js/config.js`, and every page loads it.
 
 ## Tech stack
 
@@ -52,6 +56,7 @@ A Vue 3 web app where parents and students browse, search, sort and book after-s
 | **Vue 3** (CDN, Options API) | All page logic: `data`, `computed`, `methods`, `watch`, lifecycle hooks, `v-for`, `v-if`, `v-show`, `v-model`, `v-on`, `v-bind` |
 | **Tailwind CSS** (Play CDN) | Styling, with a custom colour palette and `darkMode: 'class'` |
 | **Font Awesome 6** (cdnjs) | Icons |
+| **Paystack Inline JS** (`js.paystack.co/v2/inline.js`) | The card payment pop-up on the lessons page (test mode). The secret key stays on the server. |
 | **Google Fonts**: Inter, JetBrains Mono | Text and the small code-style labels |
 | **fetch()** (built into the browser) | Calling the Express API with `async`/`await` |
 | **localStorage** | Remembering the theme and the cart |
@@ -66,15 +71,17 @@ There are **no build tools** (no npm, Vite, webpack or `.vue` files), **no Vue R
 ```
 frontend/
 ├── index.html          Home page: hero, how it works, popular subjects, stats, call to action
-├── lessons.html        Lessons: search, sort, lesson cards, cart view and checkout
+├── lessons.html        Lessons: search, sort, lesson cards, cart view and checkout view
 ├── lesson.html         Details for one lesson (opened as lesson.html?id=<lesson _id>)
 ├── about.html          About Classbar: booking steps and FAQ
 ├── signup.html         Create an account
 ├── verify.html         Confirm the email with the 6-digit code
 ├── login.html          Log in
 ├── forgot-password.html Reset a forgotten password (3 steps)
+├── account.html        My account: profile, my orders, log out (logged in only)
 ├── admin.html          Admin area (admins only)
-├── js/               Fixed page text only (no logic), loaded before each page's app
+├── js/               Loaded before each page's app (no page logic)
+│   ├── config.js       BASE_URL: the API address for every page
 │   ├── home-data.js    Steps, subjects and stats for index.html
 │   ├── about-data.js   Steps and FAQs for about.html
 │   └── lesson-details.js Syllabus, schedule etc. for lesson.html
@@ -90,8 +97,8 @@ Each page's Vue app is written inside that page, in a `<script>` at the bottom o
 ## Run it locally
 
 No install or build step is needed. The lessons come from the back-end, so it has to be running:
-- **Live:** each page uses the Render `BASE_URL`.
-- **Your own back-end:** in the `<script>` at the bottom of each page, comment out the Render `BASE_URL` line and un-comment the `http://localhost:3000` line, then start the back-end with `npm start`.
+- **Your own back-end** (the current setting): start it with `npm start` in the back-end folder. `js/config.js` points at `http://localhost:3000`.
+- **Live:** in `js/config.js`, comment out the localhost line and un-comment the Render line. It's one change, and every page follows.
 
 **Option 1: open the file.** Double-click `index.html`. It opens in your browser, because all paths are relative.
 
