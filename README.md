@@ -6,10 +6,10 @@ A Vue 3 web app where parents and students browse, search, sort and book after-s
 
 | What | Link |
 |---|---|
-| Live site (GitHub Pages) | `https://beke83.github.io/after-school-frontend/` *(placeholder — confirm once Pages is enabled)* |
+| Live site (GitHub Pages) | https://beke83.github.io/after-school-frontend/ |
 | Front-end repository | https://github.com/beke83/after-school-frontend |
-| Back-end repository | `https://github.com/beke83/<back-end-repo>` *(placeholder)* |
-| Back-end API (Render) | `https://<your-app>.onrender.com` *(placeholder)* |
+| Back-end repository | https://github.com/beke83/after-school-backend |
+| Back-end API (Render), all lessons | https://m01115149-after-school.onrender.com/lessons |
 
 ## Features
 

@@ -6,5 +6,5 @@
 //   - local testing: my back-end running with "npm start" on port 3000
 //   - live: the API deployed on Render (use this one before publishing to GitHub Pages)
 
-// const BASE_URL = "https://M01115149-after-school.onrender.com";   // live (Render)
-const BASE_URL = "http://localhost:3000";                            // local testing
+const BASE_URL = "https://m01115149-after-school.onrender.com";   // live (Render)
+//const BASE_URL = "http://localhost:3000";                            // local testing
