@@ -94,7 +94,7 @@
           <i v-if="isDark" class="fa-solid fa-sun"></i>
           <i v-else class="fa-solid fa-moon"></i>
         </button>
-        <!-- Cart button: on the lesson list it opens the cart; on the cart or checkout it goes
+        <!-- Cart button: on the lesson list it opens the cart; on the cart page it goes
              back to the lessons. :disabled greys it out on the list until something is in the cart. -->
         <button type="button" class="btn btn-primary btn-sm" @click="toggleCart"
                 :disabled="page === 'lessons' && cart.length === 0"
@@ -493,7 +493,7 @@
                   <i v-if="isPhoneValid" class="fa-solid fa-circle-check absolute right-3.5 top-1/2 -translate-y-1/2 text-green-dark dark:text-green"></i>
                 </div>
                 <p id="phone-hint" class="mt-1.5 text-xs min-h-[1rem] text-red-dark dark:text-red">
-                  <template v-if="customerPhone && !isPhoneValid">Numbers only, please — no spaces or +. Pick the country code on the left.</template>
+                  <template v-if="customerPhone && !isPhoneValid">Numbers only, please — no letters, spaces or symbols. Pick the country code on the left.</template>
                 </p>
               </div>
               <!-- Email (OPTIONAL — the brief only asks for name and phone). If given, the receipt is
@@ -671,7 +671,7 @@
   //   typing     → searchLessons()   GET  /search?q=...   (search in MongoDB)
   //   checkout   → checkout()        POST /payments/initialize, then Paystack's pop-up
   //   paid       → completeOrder()   POST /orders (+ paymentReference), then PUT /lessons/:id, then reload
-  // The page has three views, switched by data().page: lesson list → cart → checkout.
+  // The page has two views, switched by data().page: the lesson list and the cart (with the checkout form on it).
   // ===================================================================
 
   // BASE_URL (the address of the Express API) is set once for the whole site in js/config.js,
@@ -704,8 +704,9 @@
   // NAME_PATTERN:  [A-Za-z\s] = an uppercase letter (A-Z), a lowercase letter (a-z),
   //                or whitespace (\s = space, tab…)
   //                → letters and spaces only, at least one character. "Sam Taylor" ✓  "Sam2" ✗
-  // PHONE_PATTERN: [0-9] = any digit from 0 to 9
-  //                → digits only, at least one. "07123456789" ✓  "07123 456" ✗  "+44…" ✗
+  // PHONE_PATTERN: [0-9] = any digit from 0 to 9, + = one or more of them
+  //                → numbers only (as the brief asks), no letters, spaces or symbols.
+  //                "07123456789" ✓  "12345" ✓  "07123 456789" ✗  "0712345678a" ✗  "+44…" ✗
   //                (the "+44" part is picked from the country code list instead)
   // EMAIL_PATTERN: [^\s@]+ = one or more characters that are NOT a space or an @
   //                → something @ something . something.  "sam@example.com" ✓  "sam@" ✗  "sam example.com" ✗
@@ -800,7 +801,8 @@
           { name: 'Poland',  code: '+48' },
           { name: 'India',   code: '+91' },
           { name: 'Nigeria', code: '+234' },
-          { name: 'USA',     code: '+1' }
+          { name: 'USA',     code: '+1' },
+          {name: 'Mauritius', code: '+230'}
         ],
 
         // Summary shown in the confirmation panel after paying (null = panel closed)
@@ -1090,8 +1092,6 @@
         this.loading = false;
       },
 
-      // GET /search?q=... — ask the server which lessons match the search box.
-      // The server checks topic, location, price and spaces in MongoDB.
       // GET /teachers — every teacher, for the dropdown and the name on each card
       async fetchTeachers() {
         try {
@@ -1128,6 +1128,8 @@
         return teacher ? teacher.firstName + ' ' + teacher.lastName : '';
       },
 
+      // GET /search?q=... — ask the server which lessons match the search box.
+      // The server checks topic, location, price and spaces in MongoDB.
       async searchLessons() {
         // Trimmed, and a leading "£" is removed so "£90" finds price 90
         const q = this.searchText.trim().replace(/^£/, '');
@@ -1301,7 +1303,7 @@
           };
 
           // Done: forget the payment, empty the cart and the form.
-          // page stays 'cart', so the confirmation shows on top of the cart + checkout view.
+          // page stays 'cart', so the confirmation shows on top of the cart page.
           this.paidReference = null;
           this.cart = [];
           this.resetForm();
@@ -1411,7 +1413,7 @@
       // `lesson` is the same reactive object that lives in this.lessons (sortedLessons
       // copies the array, not the objects), so changing lesson.space here changes the
       // real data. Vue's reactivity tracks every place the template reads lesson.space —
-      // the "x spaces left" text, the 5 dots, the "Full" tag, the button label and
+      // the "x spaces left" text, the 5 dots, the "Full" tag and the button's
       // :disabled — and re-renders just those parts straight away. No manual DOM updates.
       addToCart(lesson) {
         // Guard: the button is disabled at 0, but never trust the UI alone
@@ -1420,9 +1422,9 @@
         this.cart.push(lesson._id);
         lesson.space--;          // the cart watcher saves to localStorage
 
-        // Show "Added ✓" on this button, then clear it after ~1 second.
+        // Show a tick icon on this button, then switch back after ~1 second.
         // clearTimeout first, so fast repeat clicks restart the timer instead of
-        // an older timer clearing the label too early.
+        // an older timer clearing the tick too early.
         this.lastAddedId = lesson._id;
         clearTimeout(addedTimer);
         addedTimer = setTimeout(() => { this.lastAddedId = null; }, ADDED_FEEDBACK_MS);
@@ -1443,7 +1445,7 @@
         // Leave the cart view once it's empty. This check lives HERE rather than in a
         // watcher on purpose: removing the last item is the only time we want to jump
         // back. Placing an order also empties the cart, but there we want to stay on the
-        // checkout view to show a confirmation — a watcher would fire then too.
+        // cart page to show a confirmation — a watcher would fire then too.
         if (this.cart.length === 0) {
           this.page = 'lessons';
         }
@@ -1467,7 +1469,7 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
       },
 
-      // The navbar button: from the list it opens the cart; from the cart or checkout it
+      // The navbar button: from the list it opens the cart; from the cart page it
       // goes back to the list
       toggleCart() {
         if (this.page === 'lessons') {
