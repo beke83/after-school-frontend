@@ -55,7 +55,7 @@ let lessonDetailsList = {
               bring: ['Nothing — kits provided'] }
 };
 
-// Used for a lesson that has no entry above (e.g. a new lesson the admin just added).
+// Used for a lesson that has no entry above (e.g. a new lesson added to the database later).
 let defaultDetails = {
   summary: 'More details about this lesson are coming soon.',
   ages: '5–14', day: 'Weekday', time: 'After school', weeks: 10,

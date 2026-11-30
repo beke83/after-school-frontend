@@ -75,19 +75,6 @@
         <a href="index.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Home</a>
         <a href="lessons.html" class="hidden md:inline text-ink dark:text-night-text font-semibold" aria-current="page">Lessons</a>
         <a href="about.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">About</a>
-        <!-- Account links (tablet and desktop). user comes from localStorage in data():
-             logged out → "Log in" + a green "Sign up" pill;
-             logged in  → "Hi, name" (links to account.html), "Admin" (admins only) and "Log out". -->
-        <template v-if="user">
-          <!-- "Hi, name" opens the account page (profile, orders, log out) -->
-          <a href="account.html" class="hidden md:inline text-ink dark:text-night-text font-semibold hover:underline underline-offset-4" title="My account">Hi, {{ user.firstName }}</a>
-          <a v-if="user.role === 'admin'" href="admin.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Admin</a>
-          <button type="button" class="hidden md:inline hover:text-ink dark:hover:text-night-text" @click="logout">Log out</button>
-        </template>
-        <template v-else>
-          <!-- <a href="login.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Log in</a> -->
-          <!-- <a href="signup.html" class="btn btn-primary btn-sm hidden md:inline-flex">Sign up</a> -->
-        </template>
         <!-- @click calls the toggleTheme() method; v-if / v-else swap the icon -->
         <button type="button" class="icon-btn" @click="toggleTheme"
                 :aria-label="isDark ? 'Switch to light mode' : 'Switch to dark mode'">
@@ -130,18 +117,6 @@
         <a href="index.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Home</a>
         <a href="lessons.html" class="px-3 py-3 rounded-xl bg-white text-ink dark:bg-night-card dark:text-night-text" aria-current="page">Lessons</a>
         <a href="about.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">About</a>
-        <!-- Account links in the phone menu (same rules as the desktop navbar) -->
-        <div class="my-1 border-t border-line dark:border-night-line"></div>
-        <template v-if="user">
-          <p class="px-3 pt-2 pb-1 text-sm font-medium text-ink-muted dark:text-night-muted">Hi, {{ user.firstName }}</p>
-          <a href="account.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">My account</a>
-          <a v-if="user.role === 'admin'" href="admin.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Admin</a>
-          <button type="button" @click="logout" class="text-left px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Log out</button>
-        </template>
-        <template v-else>
-          <a href="login.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Log in</a>
-          <!-- <a href="signup.html" class="btn btn-primary mt-1">Sign up</a> -->
-        </template>
       </nav>
     </div>
   </header>
@@ -427,14 +402,7 @@
           </p>
 
           <h2 class="section-title text-2xl mt-8 pt-6 border-t border-line dark:border-night-line">Checkout</h2>
-          <!-- No account needed. Logged in → name + email are filled in and the order shows on My account -->
-          <p class="body-copy mt-1 text-sm">
-            No account needed.
-            <template v-if="!user">
-              <a href="login.html?next=checkout" class="font-semibold underline underline-offset-4">Log in</a>
-              to keep this booking in My account.
-            </template>
-          </p>
+          <p class="body-copy mt-1 text-sm">No account needed.</p>
 
           <!-- Name, phone, then the optional email -->
           <div class="mt-5 grid grid-cols-1 gap-2">
@@ -617,11 +585,6 @@
           <i class="fa-solid fa-file-pdf text-red"></i> Download receipt (PDF)
         </a>
 
-        <!-- Logged in: the new order is now on the account page, with the user's other orders -->
-        <a v-if="user" href="account.html" class="btn btn-secondary w-full mt-3">
-          <i class="fa-solid fa-receipt"></i> View my orders
-        </a>
-
         <!-- ref="confirmButton" lets completeOrder() move keyboard focus here when the panel opens -->
         <button ref="confirmButton" type="button" class="btn btn-primary w-full mt-3" @click="closeConfirmation">
           <i class="fa-solid fa-arrow-left"></i> Back to lessons
@@ -685,8 +648,6 @@
   // localStorage keys: the cart is shared with lesson.html, the theme with every page
   const CART_KEY = 'classbar-cart';
   const THEME_KEY = 'classbar-theme';
-  const TOKEN_KEY = 'classbar-token';   // the login token (see "Login session" below)
-  const USER_KEY = 'classbar-user';     // the logged-in user's details
 
   // Timer for the "Added ✓" label. Kept outside data() because the page never displays it,
   // so it doesn't need to be reactive.
@@ -718,9 +679,6 @@
       return {
         // Shown in the navbar logo: {{ sitename }}
         sitename: "Classbar",
-
-        // The logged-in user from localStorage ({ _id, firstName, lastName, email, role }), or null
-        user: this.loadUser(),
 
         // Current theme. The small script in <head> has already set the "dark" class
         // on <html>, so we just read it.
@@ -831,10 +789,7 @@
     // That's where we load the data (same as the workshop: created() { this.fetchData(); }).
     created() {
       this.cart = this.loadCart();
-      // Logged in? Start the checkout name and email with the user's (still editable and validated)
-      this.customerName = this.fullName();
-      this.customerEmail = this.user ? this.user.email : '';
-      // lessons.html?view=cart (from the details page, or back from logging in)
+      // lessons.html?view=cart (from the details page)
       // opens straight on the cart + checkout
       const view = new URLSearchParams(window.location.search).get('view');
       if (this.cart.length > 0 && (view === 'cart' || view === 'checkout')) {
@@ -989,54 +944,6 @@
     },
 
     methods: {
-      // The saved user ({ _id, firstName, lastName, email, role }), or null if logged out
-      loadUser() {
-        try { return JSON.parse(localStorage.getItem(USER_KEY)); } catch (e) { return null; }
-      },
-
-      getToken() {
-        try { return localStorage.getItem(TOKEN_KEY); } catch (e) { return null; }
-      },
-
-      // Keep the token and the user after logging in
-      saveSession(token, user) {
-        try {
-          localStorage.setItem(TOKEN_KEY, token);
-          localStorage.setItem(USER_KEY, JSON.stringify(user));
-        } catch (e) { /* storage blocked: the login only lasts for this page */ }
-        this.user = user;
-      },
-
-      // Forget the token and the user (logged out, or the token stopped working)
-      clearSession() {
-        try {
-          localStorage.removeItem(TOKEN_KEY);
-          localStorage.removeItem(USER_KEY);
-        } catch (e) { /* ignore */ }
-        this.user = null;
-      },
-
-      // fetch() plus the "Authorization: Bearer <token>" header (when logged in).
-      // Used for every request that needs — or can use — a login.
-      async authFetch(url, options = {}) {
-        const headers = { ...(options.headers || {}) };   // copy, so the caller's object isn't changed
-        const token = this.getToken();
-        if (token) headers.Authorization = 'Bearer ' + token;
-
-        let response = await fetch(url, { ...options, headers });
-        if (response.status === 401) this.clearSession();   // the token isn't valid any more
-        return response;
-      },
-
-      // "Log out" in the navbar: tell the server to delete the session, forget it here, go home
-      async logout() {
-        try {
-          await this.authFetch(BASE_URL + "/auth/logout", { method: "POST" });
-        } catch (e) { /* server unreachable: still log out on this device */ }
-        this.clearSession();
-        window.location.href = 'index.html';
-      },
-
 
       // GET /lessons — load every lesson (workshop pattern: await fetch, then await .json())
       async fetchLessons() {
@@ -1048,7 +955,7 @@
           if (!response.ok) throw new Error('Server error ' + response.status);
           const lessons = await response.json();
 
-          // Drop cart ids for lessons that no longer exist (e.g. deleted by the admin)
+          // Drop cart ids for lessons that no longer exist (e.g. deleted from the database)
           this.cart = this.cart.filter(id => lessons.some(l => l._id === id));
 
           // Take off the spaces already in this browser's cart (reserved, not bought yet)
@@ -1184,7 +1091,7 @@
 
         try {
           // 1. POST /payments/initialize — the server prices the cart and starts the payment
-          let response = await this.authFetch(BASE_URL + "/payments/initialize", {
+          let response = await fetch(BASE_URL + "/payments/initialize", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(this.orderDetails())
@@ -1231,9 +1138,8 @@
 
         try {
           // 3. POST /orders — save the order with the payment reference
-          //    (same as addProduct() in the workshop). authFetch adds the login token if
-          //    there is one, so the server can link the order to the account.
-          let response = await this.authFetch(BASE_URL + "/orders", {
+          //    (same as addProduct() in the workshop).
+          let response = await fetch(BASE_URL + "/orders", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ ...order, paymentReference: reference })
@@ -1295,10 +1201,10 @@
         this.isSubmitting = false;
       },
 
-      // Empty the form (the name and email go back to the logged-in user's, if any)
+      // Empty the form
       resetForm() {
-        this.customerName = this.fullName();
-        this.customerEmail = this.user ? this.user.email : '';
+        this.customerName = '';
+        this.customerEmail = '';
         this.customerPhone = '';
         this.countryCode = '+44';
       },
@@ -1450,11 +1356,6 @@
           this.page = 'lessons';
         }
         window.scrollTo({ top: 0, behavior: 'smooth' });   // new view starts at the top
-      },
-
-      // The logged-in user's full name, e.g. "Sam Taylor" ('' for a guest)
-      fullName() {
-        return this.user ? this.user.firstName + ' ' + this.user.lastName : '';
       },
 
       // 280 → "£280.00"

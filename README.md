@@ -19,22 +19,9 @@ A Vue 3 web app where parents and students browse, search, sort and book after-s
 - **Sorting** by subject, location, price or spaces, ascending or descending.
 - **Add to cart.** Every lesson has 5 spaces. At 0 the "Add to cart" button stays visible but is disabled, and a red "Full" tag appears.
 - **Shopping cart page** (same file, `page = 'cart'`): one row per lesson with quantity and line total, a − / + quantity counter, "Remove" for the whole lesson, and "You might also like" suggestions.
-- **Checkout, on the cart page**: the total, **Name** and **Phone** (with a country code dropdown in the same box), an optional **Email** for the receipt, and a **"Checkout & Pay £X"** button (Paystack, **test mode**: test cards only, no real money). The button is always visible and is enabled once the name (letters only) and phone (exactly 11 digits) are valid, checked with regular expressions. No account is needed. Logged-in users get their name and email filled in, and the order appears on My account. After paying, a confirmation shows the order number, total, amount charged and a **Download receipt (PDF)** link; the receipt is also emailed.
-- **My account page** (`account.html`, logged in only): profile details, every order with its lessons, total, Paid/Unpaid status and a receipt download, and a Log out button. "Hi, name" in the navbar links to it.
+- **Checkout, on the cart page**: the total, **Name** and **Phone** (with a country code dropdown in the same box), an optional **Email** for the receipt, and a **"Checkout & Pay £X"** button (Paystack, **test mode**: test cards only, no real money). The button is always visible and is enabled once the name (letters only) and phone (exactly 11 digits) are valid, checked with regular expressions. No account is needed. After paying, a confirmation shows the order number, total, amount charged and a **Download receipt (PDF)** link; the receipt is also emailed.
 - **Lesson details page** (`lesson.html?id=…`) with the syllabus, schedule, tutor, what to bring and related lessons. Lessons can be added to the cart there too.
 - **About page** with the booking steps and an FAQ accordion.
-- **Accounts** (optional: guests can browse and book):
-  - **Sign up** with live validation and a password checklist.
-  - **Email verification:** a 6-digit code typed into six boxes (it moves between boxes by itself and accepts a pasted code), with "Resend code" after 60 seconds.
-  - **Log in and log out.**
-  - **Forgot password** in three steps.
-  - When logged in, the navbar greets you (linking to My account), and your name and email are filled in at checkout.
-- **Admin area** (`admin.html`, admins only):
-  - a dashboard with stats;
-  - lessons: add, edit in the table, delete, and sort by column;
-  - teachers, each with the lessons they teach;
-  - all orders;
-  - users: change roles and delete accounts.
 - **Light and dark mode**: follows the device setting, can be switched in the navbar, and is remembered. There's no flash of the wrong theme on load.
 - **Responsive**: phone menu, layouts for phone, tablet and desktop.
 - The cart is kept in `localStorage`, so it survives a refresh and is shared between pages.
@@ -44,8 +31,7 @@ A Vue 3 web app where parents and students browse, search, sort and book after-s
 > - `GET /search?q=` runs the search as you type;
 > - `POST /payments/initialize`, then `POST /orders`, then `PUT /lessons/:id`, then a reload of the lessons at checkout;
 > - `GET /teachers` gives the tutor's name on the details page;
-> - `GET /teachers/:id/lessons` when a teacher is picked;
-> - `GET /auth/me` and `GET /orders/mine` fill the My account page.
+> - `GET /teachers/:id/lessons` when a teacher is picked.
 >
 > The API address (`BASE_URL`) is set once, in `js/config.js`, and every page loads it.
 
@@ -74,12 +60,6 @@ frontend/
 ├── lessons.html        Lessons: search, sort, lesson cards, cart view and checkout view
 ├── lesson.html         Details for one lesson (opened as lesson.html?id=<lesson _id>)
 ├── about.html          About Classbar: booking steps and FAQ
-├── signup.html         Create an account
-├── verify.html         Confirm the email with the 6-digit code
-├── login.html          Log in
-├── forgot-password.html Reset a forgotten password (3 steps)
-├── account.html        My account: profile, my orders, log out (logged in only)
-├── admin.html          Admin area (admins only)
 ├── js/               Loaded before each page's app (no page logic)
 │   ├── config.js       BASE_URL: the API address for every page
 │   ├── home-data.js    Steps, subjects and stats for index.html

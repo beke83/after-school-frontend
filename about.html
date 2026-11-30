@@ -80,23 +80,6 @@
           <a href="lessons.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Lessons</a>
           <a href="about.html" class="hidden md:inline text-ink dark:text-night-text font-semibold"
             aria-current="page">About</a>
-          <!-- Account links (tablet and desktop). user comes from localStorage in data():
-             logged out → "Log in" + a green "Sign up" pill;
-             logged in  → "Hi, name" (links to account.html), "Admin" (admins only) and "Log out". -->
-          <template v-if="user">
-            <!-- "Hi, name" opens the account page (profile, orders, log out) -->
-            <a href="account.html"
-              class="hidden md:inline text-ink dark:text-night-text font-semibold hover:underline underline-offset-4"
-              title="My account">Hi, {{ user.firstName }}</a>
-            <a v-if="user.role === 'admin'" href="admin.html"
-              class="hidden md:inline hover:text-ink dark:hover:text-night-text">Admin</a>
-            <button type="button" class="hidden md:inline hover:text-ink dark:hover:text-night-text" @click="logout">Log
-              out</button>
-          </template>
-          <template v-else>
-            <a href="login.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Log in</a>
-            <!-- <a href="signup.html" class="btn btn-primary btn-sm hidden md:inline-flex">Sign up</a> -->
-          </template>
           <!-- @click calls the toggleTheme() method; v-if / v-else swap the icon -->
           <button type="button" class="icon-btn" @click="toggleTheme"
             :aria-label="isDark ? 'Switch to light mode' : 'Switch to dark mode'">
@@ -124,26 +107,6 @@
             class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Lessons</a>
           <a href="about.html" class="px-3 py-3 rounded-xl bg-white text-ink dark:bg-night-card dark:text-night-text"
             aria-current="page">About</a>
-          <!-- Account links in the phone menu (same rules as the desktop navbar) -->
-          <div class="my-1 border-t border-line dark:border-night-line"></div>
-          <template v-if="user">
-            <p class="px-3 pt-2 pb-1 text-sm font-medium text-ink-muted dark:text-night-muted">Hi, {{ user.firstName }}
-            </p>
-            <a href="account.html"
-              class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">My
-              account</a>
-            <a v-if="user.role === 'admin'" href="admin.html"
-              class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Admin</a>
-            <button type="button" @click="logout"
-              class="text-left px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Log
-              out</button>
-          </template>
-          <template v-else>
-            <a href="login.html"
-              class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Log
-              in</a>
-            <!-- <a href="signup.html" class="btn btn-primary mt-1">Sign up</a> -->
-          </template>
           <a href="lessons.html" class="btn btn-primary mt-2">Browse lessons <i
               class="fa-solid fa-arrow-right text-xs"></i></a>
         </nav>
@@ -291,8 +254,6 @@
 
     // localStorage key for the theme (shared with every page)
     const THEME_KEY = 'classbar-theme';
-    const TOKEN_KEY = 'classbar-token';   // the login token (see "Login session" below)
-    const USER_KEY = 'classbar-user';     // the logged-in user's details
 
     createApp({
       // data() returns the reactive state used in this page's HTML
@@ -300,9 +261,6 @@
         return {
           // Shown in the navbar logo: {{ sitename }}
           sitename: "Classbar",
-
-          // The logged-in user from localStorage ({ _id, firstName, lastName, email, role }), or null
-          user: this.loadUser(),
 
           // Current theme (the small script in <head> has already set the "dark" class)
           isDark: document.documentElement.classList.contains('dark'),
@@ -325,54 +283,6 @@
       },
 
       methods: {
-        // The saved user ({ _id, firstName, lastName, email, role }), or null if logged out
-        loadUser() {
-          try { return JSON.parse(localStorage.getItem(USER_KEY)); } catch (e) { return null; }
-        },
-
-        getToken() {
-          try { return localStorage.getItem(TOKEN_KEY); } catch (e) { return null; }
-        },
-
-        // Keep the token and the user after logging in
-        saveSession(token, user) {
-          try {
-            localStorage.setItem(TOKEN_KEY, token);
-            localStorage.setItem(USER_KEY, JSON.stringify(user));
-          } catch (e) { /* storage blocked: the login only lasts for this page */ }
-          this.user = user;
-        },
-
-        // Forget the token and the user (logged out, or the token stopped working)
-        clearSession() {
-          try {
-            localStorage.removeItem(TOKEN_KEY);
-            localStorage.removeItem(USER_KEY);
-          } catch (e) { /* ignore */ }
-          this.user = null;
-        },
-
-        // fetch() plus the "Authorization: Bearer <token>" header (when logged in).
-        // Used for every request that needs — or can use — a login.
-        async authFetch(url, options = {}) {
-          const headers = { ...(options.headers || {}) };   // copy, so the caller's object isn't changed
-          const token = this.getToken();
-          if (token) headers.Authorization = 'Bearer ' + token;
-
-          let response = await fetch(url, { ...options, headers });
-          if (response.status === 401) this.clearSession();   // the token isn't valid any more
-          return response;
-        },
-
-        // "Log out" in the navbar: tell the server to delete the session, forget it here, go home
-        async logout() {
-          try {
-            await this.authFetch(BASE_URL + "/auth/logout", { method: "POST" });
-          } catch (e) { /* server unreachable: still log out on this device */ }
-          this.clearSession();
-          window.location.href = 'index.html';
-        },
-
         // Flip light/dark, update <html>, and remember the choice in localStorage
         toggleTheme() {
           this.isDark = !this.isDark;
