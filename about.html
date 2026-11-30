@@ -1,16 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
   <title>About — Classbar</title>
 
-  <!-- Light/dark mode: this tiny script MUST run here in <head>, before the page is drawn.
-       Vue only starts at the bottom of <body>, after the browser has already painted the page
-       once. If we waited for Vue, a dark-mode user would see a white flash first.
-       It reads the saved choice (or the device's setting) and adds the "dark" class to <html>.
-       After that, toggleTheme() in the page's Vue app takes over. -->
   <script>
     let savedTheme = null;
     try { savedTheme = localStorage.getItem('classbar-theme'); } catch (e) { /* storage blocked */ }
@@ -21,7 +17,9 @@
   <!-- Inter + JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap"
+    rel="stylesheet">
 
   <!-- Font Awesome 6 -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
@@ -36,14 +34,18 @@
           transparent: 'transparent', current: 'currentColor',
           white: '#FFFFFF', black: '#111111',
           paper: '#F7F7F4', line: '#E4E4E0',
-          ink:    { DEFAULT: '#111111', soft: '#3F3F46', muted: '#71717A' },
+          ink: { DEFAULT: '#111111', soft: '#3F3F46', muted: '#71717A' },
           yellow: { DEFAULT: '#F9D74A', light: '#FDF0B8', dark: '#CA9A04' },
-          red:    { DEFAULT: '#EF5350', light: '#FDE2E1', dark: '#B91C1C' },
-          green:  { DEFAULT: '#4ADE80', light: '#DCFCE7', dark: '#16A34A', deep: '#166534' },
-          gray:   { 100: '#F4F4F2', 200: '#E4E4E0', 300: '#D4D4D0', 400: '#A1A1AA',
-                    500: '#71717A', 600: '#52525B', 700: '#3F3F46', 800: '#27272A' },
-          night:  { DEFAULT: '#161616', card: '#222222', raised: '#2A2A2A',
-                    line: '#2E2E2E', text: '#F5F5F5', muted: '#A1A1AA' }
+          red: { DEFAULT: '#EF5350', light: '#FDE2E1', dark: '#B91C1C' },
+          green: { DEFAULT: '#4ADE80', light: '#DCFCE7', dark: '#16A34A', deep: '#166534' },
+          gray: {
+            100: '#F4F4F2', 200: '#E4E4E0', 300: '#D4D4D0', 400: '#A1A1AA',
+            500: '#71717A', 600: '#52525B', 700: '#3F3F46', 800: '#27272A'
+          },
+          night: {
+            DEFAULT: '#161616', card: '#222222', raised: '#2A2A2A',
+            line: '#2E2E2E', text: '#F5F5F5', muted: '#A1A1AA'
+          }
         },
         fontFamily: { sans: ['Inter', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] }
       }
@@ -52,366 +54,352 @@
 
   <link rel="stylesheet" href="css/styles.css">
 </head>
+
 <body class="font-sans">
 
-<!-- Vue mounts here. The app's code is in the <script> at the bottom of this page. -->
-<div id="app" v-cloak>
+  <!-- Vue mounts here. The app's code is in the <script> at the bottom of this page. -->
+  <div id="app" v-cloak>
 
-  <!-- ===================== NAVBAR ===================== -->
-  <header class="sticky top-0 z-50 bg-paper/90 dark:bg-night/90 backdrop-blur border-b border-line dark:border-night-line"
-          @keydown.esc="menuOpen = false">
-    <div class="tri-stripe"></div>
-    <nav class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3" aria-label="Main">
-      <a href="index.html" class="flex items-center gap-2.5 shrink-0" aria-label="Classbar home">
-        <span class="logo-bars" aria-hidden="true"><span></span><span></span><span></span></span>
-        <span class="flex flex-col leading-none">
-          <span class="text-xl font-extrabold tracking-tight">{{ sitename }}</span>
-          <span class="logo-sub mt-0.5 whitespace-nowrap">AFTER SCHOOL</span>
-        </span>
-      </a>
+    <!-- ===================== NAVBAR ===================== -->
+    <header
+      class="sticky top-0 z-50 bg-paper/90 dark:bg-night/90 backdrop-blur border-b border-line dark:border-night-line"
+      @keydown.esc="menuOpen = false">
+      <div class="tri-stripe"></div>
+      <nav class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3" aria-label="Main">
+        <a href="index.html" class="flex items-center gap-2.5 shrink-0" aria-label="Classbar home">
+          <span class="logo-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span class="flex flex-col leading-none">
+            <span class="text-xl font-extrabold tracking-tight">{{ sitename }}</span>
+            <span class="logo-sub mt-0.5 whitespace-nowrap">AFTER SCHOOL</span>
+          </span>
+        </a>
 
-      <div class="flex items-center gap-2 md:gap-4 lg:gap-6 text-sm font-medium text-ink-soft dark:text-night-muted">
-        <!-- Page links (tablet and desktop). The current page is bold with aria-current="page". -->
-        <a href="index.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Home</a>
-        <a href="lessons.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Lessons</a>
-        <a href="about.html" class="hidden md:inline text-ink dark:text-night-text font-semibold" aria-current="page">About</a>
-        <!-- Account links (tablet and desktop). user comes from localStorage in data():
+        <div class="flex items-center gap-2 md:gap-4 lg:gap-6 text-sm font-medium text-ink-soft dark:text-night-muted">
+          <!-- Page links (tablet and desktop). The current page is bold with aria-current="page". -->
+          <a href="index.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Home</a>
+          <a href="lessons.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Lessons</a>
+          <a href="about.html" class="hidden md:inline text-ink dark:text-night-text font-semibold"
+            aria-current="page">About</a>
+          <!-- Account links (tablet and desktop). user comes from localStorage in data():
              logged out → "Log in" + a green "Sign up" pill;
              logged in  → "Hi, name" (links to account.html), "Admin" (admins only) and "Log out". -->
-        <template v-if="user">
-          <!-- "Hi, name" opens the account page (profile, orders, log out) -->
-          <a href="account.html" class="hidden md:inline text-ink dark:text-night-text font-semibold hover:underline underline-offset-4" title="My account">Hi, {{ user.firstName }}</a>
-          <a v-if="user.role === 'admin'" href="admin.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Admin</a>
-          <button type="button" class="hidden md:inline hover:text-ink dark:hover:text-night-text" @click="logout">Log out</button>
-        </template>
-        <template v-else>
-          <a href="login.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Log in</a>
-          <a href="signup.html" class="btn btn-primary btn-sm hidden md:inline-flex">Sign up</a>
-        </template>
-        <!-- @click calls the toggleTheme() method; v-if / v-else swap the icon -->
-        <button type="button" class="icon-btn" @click="toggleTheme"
-                :aria-label="isDark ? 'Switch to light mode' : 'Switch to dark mode'">
-          <i v-if="isDark" class="fa-solid fa-sun"></i>
-          <i v-else class="fa-solid fa-moon"></i>
-        </button>
-        <a href="lessons.html" class="btn btn-primary btn-sm hidden lg:inline-flex">
-          Browse lessons <i class="fa-solid fa-arrow-right text-xs"></i>
-        </a>
-        <!-- Mobile menu button (phones only): flips data().menuOpen -->
-        <button type="button" class="icon-btn md:hidden" @click="menuOpen = !menuOpen"
-                :aria-expanded="menuOpen" aria-controls="mobile-menu"
-                :aria-label="menuOpen ? 'Close menu' : 'Open menu'">
-          <i v-if="menuOpen" class="fa-solid fa-xmark"></i>
-          <i v-else class="fa-solid fa-bars"></i>
-        </button>
-      </div>
-    </nav>
-
-    <!-- Mobile menu panel. v-show because it is opened and closed often. -->
-    <div id="mobile-menu" v-show="menuOpen" class="md:hidden border-t border-line dark:border-night-line">
-      <nav class="px-4 py-3 flex flex-col gap-1 text-base font-semibold" aria-label="Mobile">
-        <a href="index.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Home</a>
-        <a href="lessons.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Lessons</a>
-        <a href="about.html" class="px-3 py-3 rounded-xl bg-white text-ink dark:bg-night-card dark:text-night-text" aria-current="page">About</a>
-        <!-- Account links in the phone menu (same rules as the desktop navbar) -->
-        <div class="my-1 border-t border-line dark:border-night-line"></div>
-        <template v-if="user">
-          <p class="px-3 pt-2 pb-1 text-sm font-medium text-ink-muted dark:text-night-muted">Hi, {{ user.firstName }}</p>
-          <a href="account.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">My account</a>
-          <a v-if="user.role === 'admin'" href="admin.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Admin</a>
-          <button type="button" @click="logout" class="text-left px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Log out</button>
-        </template>
-        <template v-else>
-          <a href="login.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Log in</a>
-          <a href="signup.html" class="btn btn-primary mt-1">Sign up</a>
-        </template>
-        <a href="lessons.html" class="btn btn-primary mt-2">Browse lessons <i class="fa-solid fa-arrow-right text-xs"></i></a>
+          <template v-if="user">
+            <!-- "Hi, name" opens the account page (profile, orders, log out) -->
+            <a href="account.html"
+              class="hidden md:inline text-ink dark:text-night-text font-semibold hover:underline underline-offset-4"
+              title="My account">Hi, {{ user.firstName }}</a>
+            <a v-if="user.role === 'admin'" href="admin.html"
+              class="hidden md:inline hover:text-ink dark:hover:text-night-text">Admin</a>
+            <button type="button" class="hidden md:inline hover:text-ink dark:hover:text-night-text" @click="logout">Log
+              out</button>
+          </template>
+          <template v-else>
+            <a href="login.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Log in</a>
+            <a href="signup.html" class="btn btn-primary btn-sm hidden md:inline-flex">Sign up</a>
+          </template>
+          <!-- @click calls the toggleTheme() method; v-if / v-else swap the icon -->
+          <button type="button" class="icon-btn" @click="toggleTheme"
+            :aria-label="isDark ? 'Switch to light mode' : 'Switch to dark mode'">
+            <i v-if="isDark" class="fa-solid fa-sun"></i>
+            <i v-else class="fa-solid fa-moon"></i>
+          </button>
+          <a href="lessons.html" class="btn btn-primary btn-sm hidden lg:inline-flex">
+            Browse lessons <i class="fa-solid fa-arrow-right text-xs"></i>
+          </a>
+          <!-- Mobile menu button (phones only): flips data().menuOpen -->
+          <button type="button" class="icon-btn md:hidden" @click="menuOpen = !menuOpen" :aria-expanded="menuOpen"
+            aria-controls="mobile-menu" :aria-label="menuOpen ? 'Close menu' : 'Open menu'">
+            <i v-if="menuOpen" class="fa-solid fa-xmark"></i>
+            <i v-else class="fa-solid fa-bars"></i>
+          </button>
+        </div>
       </nav>
-    </div>
-  </header>
 
-  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-16 md:py-24 min-h-[60vh]">
-
-    <!-- ===================== 1. INTRO ===================== -->
-    <section class="max-w-3xl">
-      <p class="code-label">// about classbar</p>
-      <!-- Light: yellow block behind "made simple." · Dark: uppercase headline, key words in green -->
-      <h1 class="headline text-5xl sm:text-6xl lg:text-7xl dark:lg:text-6xl mt-5">
-        After-school lessons, <span class="highlight">made simple.</span>
-      </h1>
-      <p class="body-copy text-lg mt-6">
-        Classbar brings local after-school lessons into one place. Parents can compare maths, music,
-        coding, sport and more by subject, location and price, then book a space in under a minute.
-        Students get small groups of five, friendly tutors and something to look forward to when the
-        bell rings.
-      </p>
-      <div class="mt-8 flex flex-wrap gap-2">
-        <span class="tag tag-yellow text-sm">5 spaces per class</span>
-        <span class="tag tag-green text-sm">no account needed</span>
-        <span class="tag tag-red text-sm">6 local venues</span>
+      <!-- Mobile menu panel. v-show because it is opened and closed often. -->
+      <div id="mobile-menu" v-show="menuOpen" class="md:hidden border-t border-line dark:border-night-line">
+        <nav class="px-4 py-3 flex flex-col gap-1 text-base font-semibold" aria-label="Mobile">
+          <a href="index.html"
+            class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Home</a>
+          <a href="lessons.html"
+            class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Lessons</a>
+          <a href="about.html" class="px-3 py-3 rounded-xl bg-white text-ink dark:bg-night-card dark:text-night-text"
+            aria-current="page">About</a>
+          <!-- Account links in the phone menu (same rules as the desktop navbar) -->
+          <div class="my-1 border-t border-line dark:border-night-line"></div>
+          <template v-if="user">
+            <p class="px-3 pt-2 pb-1 text-sm font-medium text-ink-muted dark:text-night-muted">Hi, {{ user.firstName }}
+            </p>
+            <a href="account.html"
+              class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">My
+              account</a>
+            <a v-if="user.role === 'admin'" href="admin.html"
+              class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Admin</a>
+            <button type="button" @click="logout"
+              class="text-left px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Log
+              out</button>
+          </template>
+          <template v-else>
+            <a href="login.html"
+              class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Log
+              in</a>
+            <a href="signup.html" class="btn btn-primary mt-1">Sign up</a>
+          </template>
+          <a href="lessons.html" class="btn btn-primary mt-2">Browse lessons <i
+              class="fa-solid fa-arrow-right text-xs"></i></a>
+        </nav>
       </div>
-    </section>
+    </header>
 
-    <!-- ===================== 2. HOW BOOKING WORKS ===================== -->
-    <section class="mt-24">
-      <p class="code-label">// how booking works</p>
-      <h2 class="section-title text-4xl sm:text-5xl mt-3">Four steps. <span class="highlight">That's it.</span></h2>
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-16 md:py-24 min-h-[60vh]">
 
-      <div class="mt-10 grid lg:grid-cols-4 gap-4 lg:gap-10">
-        <!-- v-for repeats this card for every item in data().steps.
+      <!-- ===================== 1. INTRO ===================== -->
+      <section class="max-w-3xl">
+        <p class="code-label">// about classbar</p>
+        <!-- Light: yellow block behind "made simple." · Dark: uppercase headline, key words in green -->
+        <h1 class="headline text-5xl sm:text-6xl lg:text-7xl dark:lg:text-6xl mt-5">
+          After-school lessons, <span class="highlight">made simple.</span>
+        </h1>
+        <p class="body-copy text-lg mt-6">
+          Classbar brings local after-school lessons into one place. Parents can compare maths, music,
+          coding, sport and more by subject, location and price, then book a space in under a minute.
+          Students get small groups of five, friendly tutors and something to look forward to when the
+          bell rings.
+        </p>
+        <div class="mt-8 flex flex-wrap gap-2">
+          <span class="tag tag-yellow text-sm">5 spaces per class</span>
+          <span class="tag tag-green text-sm">no account needed</span>
+          <span class="tag tag-red text-sm">6 local venues</span>
+        </div>
+      </section>
+
+      <!-- ===================== 2. HOW BOOKING WORKS ===================== -->
+      <section class="mt-24">
+        <p class="code-label">// how booking works</p>
+        <h2 class="section-title text-4xl sm:text-5xl mt-3">Four steps. <span class="highlight">That's it.</span></h2>
+
+        <div class="mt-10 grid lg:grid-cols-4 gap-4 lg:gap-10">
+          <!-- v-for repeats this card for every item in data().steps.
              (step, index): index is the position (0–3), used for the arrows and "featured". -->
-        <div v-for="(step, index) in steps" :key="step.id" class="relative">
-          <!-- The last step (index 3) gets card-featured: a green border in dark mode -->
-          <div class="card card-hover p-6 h-full" :class="{ 'card-featured': index === steps.length - 1 }">
-            <div class="flex items-center justify-between">
-              <!-- "01", "02"… : padStart adds the leading zero -->
-              <span class="mono text-sm font-bold text-ink-muted dark:text-night-muted">{{ String(index + 1).padStart(2, '0') }}</span>
-              <span class="w-10 h-10 rounded-xl bg-paper border border-line dark:bg-night-raised dark:border-night-line flex items-center justify-center">
-                <i class="fa-solid" :class="step.icon"></i>
-              </span>
+          <div v-for="(step, index) in steps" :key="step.id" class="relative">
+            <!-- The last step (index 3) gets card-featured: a green border in dark mode -->
+            <div class="card card-hover p-6 h-full" :class="{ 'card-featured': index === steps.length - 1 }">
+              <div class="flex items-center justify-between">
+                <!-- "01", "02"… : padStart adds the leading zero -->
+                <span class="mono text-sm font-bold text-ink-muted dark:text-night-muted">{{ String(index +
+                  1).padStart(2, '0') }}</span>
+                <span
+                  class="w-10 h-10 rounded-xl bg-paper border border-line dark:bg-night-raised dark:border-night-line flex items-center justify-center">
+                  <i class="fa-solid" :class="step.icon"></i>
+                </span>
+              </div>
+              <h3 class="mt-6 text-lg font-extrabold tracking-tight uppercase dark:text-green">{{ step.title }}</h3>
+              <p class="body-copy mt-2 text-[15px]">{{ step.text }}</p>
             </div>
-            <h3 class="mt-6 text-lg font-extrabold tracking-tight uppercase dark:text-green">{{ step.title }}</h3>
-            <p class="body-copy mt-2 text-[15px]">{{ step.text }}</p>
-          </div>
 
-          <!-- Green arrow to the next step (not after the last one): ↓ on mobile, → on desktop -->
-          <div v-if="index < steps.length - 1" aria-hidden="true"
-               class="flex justify-center pt-3 -mb-1 lg:p-0 lg:m-0 lg:absolute lg:top-1/2 lg:-translate-y-1/2 lg:-right-8 lg:w-6
+            <!-- Green arrow to the next step (not after the last one): ↓ on mobile, → on desktop -->
+            <div v-if="index < steps.length - 1" aria-hidden="true" class="flex justify-center pt-3 -mb-1 lg:p-0 lg:m-0 lg:absolute lg:top-1/2 lg:-translate-y-1/2 lg:-right-8 lg:w-6
                       mono text-lg font-bold text-green-dark dark:text-green">
-            <span class="lg:hidden">↓</span>
-            <span class="hidden lg:inline">→</span>
+              <span class="lg:hidden">↓</span>
+              <span class="hidden lg:inline">→</span>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- ===================== 3. FAQ ===================== -->
-    <section class="mt-24 max-w-3xl">
-      <p class="code-label">// questions parents ask us</p>
-      <h2 class="section-title text-4xl sm:text-5xl mt-3">Good <span class="highlight">questions.</span></h2>
+      <!-- ===================== 3. FAQ ===================== -->
+      <section class="mt-24 max-w-3xl">
+        <p class="code-label">// questions parents ask us</p>
+        <h2 class="section-title text-4xl sm:text-5xl mt-3">Good <span class="highlight">questions.</span></h2>
 
-      <div class="mt-10 space-y-3">
-        <!-- v-for renders one card per FAQ in data().faqs; :key="faq.id" identifies each one -->
-        <div v-for="faq in faqs" :key="faq.id" class="card" :class="{ 'card-featured': faq.open }">
-          <!-- @click calls toggleFaq(faq): opens this answer and closes any other.
+        <div class="mt-10 space-y-3">
+          <!-- v-for renders one card per FAQ in data().faqs; :key="faq.id" identifies each one -->
+          <div v-for="faq in faqs" :key="faq.id" class="card" :class="{ 'card-featured': faq.open }">
+            <!-- @click calls toggleFaq(faq): opens this answer and closes any other.
                :aria-expanded tells screen readers whether the answer is showing. -->
-          <button type="button" @click="toggleFaq(faq)" :aria-expanded="faq.open" :aria-controls="'faq-answer-' + faq.id"
-                  class="w-full flex items-center justify-between gap-4 p-5 text-left font-bold rounded-xl">
-            {{ faq.question }}
-            <!-- Chevron: rotate-180 is added while open, so it turns to point up -->
-            <i class="fa-solid fa-chevron-down text-sm shrink-0 text-ink-muted dark:text-green transition-transform duration-200"
-               :class="{ 'rotate-180': faq.open }"></i>
-          </button>
+            <button type="button" @click="toggleFaq(faq)" :aria-expanded="faq.open"
+              :aria-controls="'faq-answer-' + faq.id"
+              class="w-full flex items-center justify-between gap-4 p-5 text-left font-bold rounded-xl">
+              {{ faq.question }}
+              <!-- Chevron: rotate-180 is added while open, so it turns to point up -->
+              <i class="fa-solid fa-chevron-down text-sm shrink-0 text-ink-muted dark:text-green transition-transform duration-200"
+                :class="{ 'rotate-180': faq.open }"></i>
+            </button>
 
-          <!-- v-show vs v-if:
+            <!-- v-show vs v-if:
                v-show always builds the answer and just switches CSS display:none on and off.
                v-if adds/removes the element from the page completely.
                FAQ answers are opened and closed again and again, so v-show is cheaper
                (no rebuilding), and the text stays in the page for search engines.
                v-if suits things that rarely change or shouldn't exist at all. -->
-          <p v-show="faq.open" :id="'faq-answer-' + faq.id" class="body-copy px-5 pb-5 -mt-1">{{ faq.answer }}</p>
+            <p v-show="faq.open" :id="'faq-answer-' + faq.id" class="body-copy px-5 pb-5 -mt-1">{{ faq.answer }}</p>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- ===================== 4. CTA ===================== -->
-    <section class="mt-24">
-      <div class="cta rounded-3xl dark:rounded-xl bg-green text-ink px-6 py-12 sm:px-12 sm:py-16
+      <!-- ===================== 4. CTA ===================== -->
+      <section class="mt-24">
+        <div class="cta rounded-3xl dark:rounded-xl bg-green text-ink px-6 py-12 sm:px-12 sm:py-16
                   flex flex-col md:flex-row md:items-center md:justify-between gap-8">
-        <div class="max-w-2xl">
-          <p class="mono text-sm font-bold text-ink">// ready when you are</p>
-          <h2 class="section-title text-4xl sm:text-5xl mt-3">Find a lesson for this week.</h2>
-          <p class="mt-4 text-lg text-ink-soft">12 subjects, 6 venues, 5 spaces each. Pick one before they fill up.</p>
+          <div class="max-w-2xl">
+            <p class="mono text-sm font-bold text-ink">// ready when you are</p>
+            <h2 class="section-title text-4xl sm:text-5xl mt-3">Find a lesson for this week.</h2>
+            <p class="mt-4 text-lg text-ink-soft">12 subjects, 6 venues, 5 spaces each. Pick one before they fill up.
+            </p>
+          </div>
+          <!-- Black round arrow button, as on the home page CTA -->
+          <a href="lessons.html" aria-label="Browse lessons"
+            class="shrink-0 inline-flex items-center gap-3 self-start md:self-auto group">
+            <span class="font-bold md:hidden">Browse lessons</span>
+            <span
+              class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-black text-green flex items-center justify-center text-2xl transition-transform group-hover:translate-x-1">
+              <i class="fa-solid fa-arrow-right"></i>
+            </span>
+          </a>
         </div>
-        <!-- Black round arrow button, as on the home page CTA -->
-        <a href="lessons.html" aria-label="Browse lessons"
-           class="shrink-0 inline-flex items-center gap-3 self-start md:self-auto group">
-          <span class="font-bold md:hidden">Browse lessons</span>
-          <span class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-black text-green flex items-center justify-center text-2xl transition-transform group-hover:translate-x-1">
-            <i class="fa-solid fa-arrow-right"></i>
+      </section>
+    </main>
+
+    <!-- ===================== FOOTER ===================== -->
+    <footer class="bg-white/60 dark:bg-night-card">
+      <div class="tri-stripe"></div>
+      <div
+        class="max-w-6xl mx-auto px-4 sm:px-6 py-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+        <a href="index.html" class="flex items-center gap-2.5">
+          <span class="logo-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span class="flex flex-col leading-none">
+            <span class="text-lg font-extrabold tracking-tight">{{ sitename }}</span>
+            <span class="logo-sub mt-0.5 whitespace-nowrap">AFTER SCHOOL</span>
           </span>
         </a>
+        <nav class="flex gap-6 text-sm font-medium text-ink-soft dark:text-night-muted" aria-label="Footer">
+          <a href="index.html" class="hover:text-ink dark:hover:text-night-text">Home</a>
+          <a href="lessons.html" class="hover:text-ink dark:hover:text-night-text">Lessons</a>
+          <a href="about.html" class="hover:text-ink dark:hover:text-night-text">About</a>
+        </nav>
+        <!-- year comes from data() in each page's Vue app -->
+        <p class="text-sm text-ink-muted dark:text-night-muted">© {{ year }} Classbar</p>
       </div>
-    </section>
-  </main>
+    </footer>
 
-  <!-- ===================== FOOTER ===================== -->
-  <footer class="bg-white/60 dark:bg-night-card">
-    <div class="tri-stripe"></div>
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-      <a href="index.html" class="flex items-center gap-2.5">
-        <span class="logo-bars" aria-hidden="true"><span></span><span></span><span></span></span>
-        <span class="flex flex-col leading-none">
-          <span class="text-lg font-extrabold tracking-tight">{{ sitename }}</span>
-          <span class="logo-sub mt-0.5 whitespace-nowrap">AFTER SCHOOL</span>
-        </span>
-      </a>
-      <nav class="flex gap-6 text-sm font-medium text-ink-soft dark:text-night-muted" aria-label="Footer">
-        <a href="index.html" class="hover:text-ink dark:hover:text-night-text">Home</a>
-        <a href="lessons.html" class="hover:text-ink dark:hover:text-night-text">Lessons</a>
-        <a href="about.html" class="hover:text-ink dark:hover:text-night-text">About</a>
-      </nav>
-      <!-- year comes from data() in each page's Vue app -->
-      <p class="text-sm text-ink-muted dark:text-night-muted">© {{ year }} Classbar</p>
-    </div>
-  </footer>
+  </div>
 
-</div>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/about-data.js"></script>
+  <script>
+    const { createApp } = Vue;
 
-<!-- Vue 3 (global build) then the page logic -->
-<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
-<script src="js/config.js"></script>
-<script src="js/about-data.js"></script>
-<script>
-  // ===================================================================
-  // About page Vue app (Vue 3, Options API).
-  // Same structure as the other pages: BASE_URL, createApp, data(), created(), methods.
-  // ===================================================================
+    // localStorage key for the theme (shared with every page)
+    const THEME_KEY = 'classbar-theme';
+    const TOKEN_KEY = 'classbar-token';   // the login token (see "Login session" below)
+    const USER_KEY = 'classbar-user';     // the logged-in user's details
 
-  // BASE_URL (the address of the Express API) is set once for the whole site in js/config.js,
-  // which is loaded above this script.
+    createApp({
+      // data() returns the reactive state used in this page's HTML
+      data() {
+        return {
+          // Shown in the navbar logo: {{ sitename }}
+          sitename: "Classbar",
 
-  const { createApp } = Vue;
+          // The logged-in user from localStorage ({ _id, firstName, lastName, email, role }), or null
+          user: this.loadUser(),
 
-  // localStorage key for the theme (shared with every page)
-  const THEME_KEY = 'classbar-theme';
-  const TOKEN_KEY = 'classbar-token';   // the login token (see "Login session" below)
-  const USER_KEY = 'classbar-user';     // the logged-in user's details
+          // Current theme (the small script in <head> has already set the "dark" class)
+          isDark: document.documentElement.classList.contains('dark'),
 
-  createApp({
-    // data() returns the reactive state used in this page's HTML
-    data() {
-      return {
-        // Shown in the navbar logo: {{ sitename }}
-        sitename: "Classbar",
+          // Mobile menu (phones only): open/closed, toggled by the menu button in the navbar
+          menuOpen: false,
 
-        // The logged-in user from localStorage ({ _id, firstName, lastName, email, role }), or null
-        user: this.loadUser(),
+          // Shown in the footer: © {{ year }} Classbar
+          year: new Date().getFullYear(),
 
-        // Current theme (the small script in <head> has already set the "dark" class)
-        isDark: document.documentElement.classList.contains('dark'),
-
-        // Mobile menu (phones only): open/closed, toggled by the menu button in the navbar
-        menuOpen: false,
-
-        // Shown in the footer: © {{ year }} Classbar
-        year: new Date().getFullYear(),
-
-        // Page content (fixed text). The arrays are in js/about-data.js,
-        // loaded just before this script — like products.js in our labs.
-        steps: aboutStepsArray,    // "How booking works" steps, rendered with v-for
-        faqs: faqsArray            // FAQ items; each has `open` (true = answer showing)
-      };
-    },
-
-    // created() runs as soon as the app starts. Nothing to load from the API here,
-    // so it only starts following the device's light/dark setting.
-    created() {
-      this.followSystemTheme();
-    },
-
-    methods: {
-      // ----------------------------------------------------------------
-      // Login session (the same small block is on every page)
-      // ----------------------------------------------------------------
-      // HOW THE TOKEN WORKS
-      // 1. login.html sends the email + password to POST /auth/login.
-      // 2. The server replies with a long random token and the user's details.
-      //    saveSession() keeps both in localStorage, so every page can read them.
-      // 3. Requests that need a login go through authFetch(), which adds the header
-      //      Authorization: Bearer <token>
-      //    The server looks the token up in its "sessions" collection to see who we are.
-      // 4. If the server answers 401 (token expired, or logged out somewhere else),
-      //    authFetch() clears the saved session, so the page shows "Log in" again.
-      //
-      // WHY localStorage — AND ITS RISK (XSS)
-      // localStorage is simple and survives page changes and refreshes. The downside:
-      // any JavaScript running on the page can read it, so if an attacker ever managed
-      // to inject a script into the site (an "XSS" attack) it could steal the token.
-      // The safer option is an httpOnly cookie, which JavaScript can't read at all, but
-      // that needs extra cookie + CORS setup between GitHub Pages and Render. For this
-      // coursework I use localStorage and keep the risk low: Vue's {{ }} always escapes
-      // text (so typed input can't turn into a script), I never use v-html, the only
-      // scripts loaded are my own plus the Vue/Tailwind CDNs, and sessions expire after 7 days.
-
-      // The saved user ({ _id, firstName, lastName, email, role }), or null if logged out
-      loadUser() {
-        try { return JSON.parse(localStorage.getItem(USER_KEY)); } catch (e) { return null; }
+          steps: aboutStepsArray,    // "How booking works" steps, rendered with v-for
+          faqs: faqsArray            // FAQ items; each has `open` (true = answer showing)
+        };
       },
 
-      getToken() {
-        try { return localStorage.getItem(TOKEN_KEY); } catch (e) { return null; }
+      // created() runs as soon as the app starts. Nothing to load from the API here,
+      // so it only starts following the device's light/dark setting.
+      created() {
+        this.followSystemTheme();
       },
 
-      // Keep the token and the user after logging in
-      saveSession(token, user) {
-        try {
-          localStorage.setItem(TOKEN_KEY, token);
-          localStorage.setItem(USER_KEY, JSON.stringify(user));
-        } catch (e) { /* storage blocked: the login only lasts for this page */ }
-        this.user = user;
-      },
+      methods: {
+        // The saved user ({ _id, firstName, lastName, email, role }), or null if logged out
+        loadUser() {
+          try { return JSON.parse(localStorage.getItem(USER_KEY)); } catch (e) { return null; }
+        },
 
-      // Forget the token and the user (logged out, or the token stopped working)
-      clearSession() {
-        try {
-          localStorage.removeItem(TOKEN_KEY);
-          localStorage.removeItem(USER_KEY);
-        } catch (e) { /* ignore */ }
-        this.user = null;
-      },
+        getToken() {
+          try { return localStorage.getItem(TOKEN_KEY); } catch (e) { return null; }
+        },
 
-      // fetch() plus the "Authorization: Bearer <token>" header (when logged in).
-      // Used for every request that needs — or can use — a login.
-      async authFetch(url, options = {}) {
-        const headers = { ...(options.headers || {}) };   // copy, so the caller's object isn't changed
-        const token = this.getToken();
-        if (token) headers.Authorization = 'Bearer ' + token;
+        // Keep the token and the user after logging in
+        saveSession(token, user) {
+          try {
+            localStorage.setItem(TOKEN_KEY, token);
+            localStorage.setItem(USER_KEY, JSON.stringify(user));
+          } catch (e) { /* storage blocked: the login only lasts for this page */ }
+          this.user = user;
+        },
 
-        let response = await fetch(url, { ...options, headers });
-        if (response.status === 401) this.clearSession();   // the token isn't valid any more
-        return response;
-      },
+        // Forget the token and the user (logged out, or the token stopped working)
+        clearSession() {
+          try {
+            localStorage.removeItem(TOKEN_KEY);
+            localStorage.removeItem(USER_KEY);
+          } catch (e) { /* ignore */ }
+          this.user = null;
+        },
 
-      // "Log out" in the navbar: tell the server to delete the session, forget it here, go home
-      async logout() {
-        try {
-          await this.authFetch(BASE_URL + "/auth/logout", { method: "POST" });
-        } catch (e) { /* server unreachable: still log out on this device */ }
-        this.clearSession();
-        window.location.href = 'index.html';
-      },
+        // fetch() plus the "Authorization: Bearer <token>" header (when logged in).
+        // Used for every request that needs — or can use — a login.
+        async authFetch(url, options = {}) {
+          const headers = { ...(options.headers || {}) };   // copy, so the caller's object isn't changed
+          const token = this.getToken();
+          if (token) headers.Authorization = 'Bearer ' + token;
 
-      // Flip light/dark, update <html>, and remember the choice in localStorage
-      toggleTheme() {
-        this.isDark = !this.isDark;
-        document.documentElement.classList.toggle('dark', this.isDark);
-        try { localStorage.setItem(THEME_KEY, this.isDark ? 'dark' : 'light'); } catch (e) { /* ignore */ }
-      },
+          let response = await fetch(url, { ...options, headers });
+          if (response.status === 401) this.clearSession();   // the token isn't valid any more
+          return response;
+        },
 
-      // If the user hasn't picked a theme themselves, follow the device when it changes
-      followSystemTheme() {
-        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', event => {
-          let saved = null;
-          try { saved = localStorage.getItem(THEME_KEY); } catch (e) { /* ignore */ }
-          if (saved === null) {
-            this.isDark = event.matches;
-            document.documentElement.classList.toggle('dark', this.isDark);
-          }
-        });
-      },
+        // "Log out" in the navbar: tell the server to delete the session, forget it here, go home
+        async logout() {
+          try {
+            await this.authFetch(BASE_URL + "/auth/logout", { method: "POST" });
+          } catch (e) { /* server unreachable: still log out on this device */ }
+          this.clearSession();
+          window.location.href = 'index.html';
+        },
 
-      // Open the clicked question, or close it if it's already open.
-      // Only one FAQ is open at a time: remember what this one should become,
-      // close every FAQ, then set this one. Because each `faq` object is reactive,
-      // changing faq.open makes Vue re-run its v-show and the chevron's :class.
-      toggleFaq(faq) {
-        const willOpen = !faq.open;
-        this.faqs.forEach(item => { item.open = false; });
-        faq.open = willOpen;
+        // Flip light/dark, update <html>, and remember the choice in localStorage
+        toggleTheme() {
+          this.isDark = !this.isDark;
+          document.documentElement.classList.toggle('dark', this.isDark);
+          try { localStorage.setItem(THEME_KEY, this.isDark ? 'dark' : 'light'); } catch (e) { /* ignore */ }
+        },
+
+        // If the user hasn't picked a theme themselves, follow the device when it changes
+        followSystemTheme() {
+          window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', event => {
+            let saved = null;
+            try { saved = localStorage.getItem(THEME_KEY); } catch (e) { /* ignore */ }
+            if (saved === null) {
+              this.isDark = event.matches;
+              document.documentElement.classList.toggle('dark', this.isDark);
+            }
+          });
+        },
+
+        toggleFaq(faq) {
+          const willOpen = !faq.open;
+          this.faqs.forEach(item => { item.open = false; });
+          faq.open = willOpen;
+        }
       }
-    }
-  }).mount('#app');
-</script>
+    }).mount('#app');
+  </script>
 </body>
+
 </html>

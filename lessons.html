@@ -193,9 +193,6 @@
         </span>
       </label>
 
-      <!-- TEACHER PICKER (challenge task): choose a teacher to see only the lessons they teach.
-           v-model writes the teacher's _id into data().teacherId ('' = all teachers); a watcher
-           then calls fetchTeacherLessons(), which asks the server: GET /teachers/:id/lessons. -->
       <label class="flex items-center gap-3">
         <span class="text-sm font-semibold text-ink-soft dark:text-night-muted shrink-0">Teacher</span>
         <span class="relative">
