@@ -96,4 +96,4 @@ To reset the demo (cart and booked spaces), open DevTools → Application → Lo
 
 ## AI use declaration
 
-AI tools were used to help with parts of this project. The full declaration (what was used, what for, and how the output was checked) is in [AI-DECLARATION.md](AI-DECLARATION.md).
+AI tools were used to help with parts of this project. The full declaration (what was used, what for, and how the output was checked) is in `AI-DECLARATION.md`, submitted with the coursework.
