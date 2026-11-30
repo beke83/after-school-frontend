@@ -86,7 +86,7 @@
         </template>
         <template v-else>
           <a href="login.html" class="hidden md:inline hover:text-ink dark:hover:text-night-text">Log in</a>
-          <a href="signup.html" class="btn btn-primary btn-sm hidden md:inline-flex">Sign up</a>
+          <!-- <a href="signup.html" class="btn btn-primary btn-sm hidden md:inline-flex">Sign up</a> -->
         </template>
         <!-- @click calls the toggleTheme() method; v-if / v-else swap the icon -->
         <button type="button" class="icon-btn" @click="toggleTheme"
@@ -123,7 +123,7 @@
         </template>
         <template v-else>
           <a href="login.html" class="px-3 py-3 rounded-xl text-ink-soft hover:bg-white hover:text-ink dark:text-night-muted dark:hover:bg-night-card dark:hover:text-night-text">Log in</a>
-          <a href="signup.html" class="btn btn-primary mt-1">Sign up</a>
+          <!-- <a href="signup.html" class="btn btn-primary mt-1">Sign up</a> -->
         </template>
         <a href="lessons.html" class="btn btn-primary mt-2">Browse lessons <i class="fa-solid fa-arrow-right text-xs"></i></a>
       </nav>
@@ -958,30 +958,7 @@
         return value ? new Date(value).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '';
       },
 
-      // ----------------------------------------------------------------
-      // Login session (the same small block is on every page)
-      // ----------------------------------------------------------------
-      // HOW THE TOKEN WORKS
-      // 1. login.html sends the email + password to POST /auth/login.
-      // 2. The server replies with a long random token and the user's details.
-      //    saveSession() keeps both in localStorage, so every page can read them.
-      // 3. Requests that need a login go through authFetch(), which adds the header
-      //      Authorization: Bearer <token>
-      //    The server looks the token up in its "sessions" collection to see who we are.
-      // 4. If the server answers 401 (token expired, or logged out somewhere else),
-      //    authFetch() clears the saved session, so the page shows "Log in" again.
-      //
-      // WHY localStorage — AND ITS RISK (XSS)
-      // localStorage is simple and survives page changes and refreshes. The downside:
-      // any JavaScript running on the page can read it, so if an attacker ever managed
-      // to inject a script into the site (an "XSS" attack) it could steal the token.
-      // The safer option is an httpOnly cookie, which JavaScript can't read at all, but
-      // that needs extra cookie + CORS setup between GitHub Pages and Render. For this
-      // coursework I use localStorage and keep the risk low: Vue's {{ }} always escapes
-      // text (so typed input can't turn into a script), I never use v-html, the only
-      // scripts loaded are my own plus the Vue/Tailwind CDNs, and sessions expire after 7 days.
-
-      // The saved user ({ _id, firstName, lastName, email, role }), or null if logged out
+         // The saved user ({ _id, firstName, lastName, email, role }), or null if logged out
       loadUser() {
         try { return JSON.parse(localStorage.getItem(USER_KEY)); } catch (e) { return null; }
       },
